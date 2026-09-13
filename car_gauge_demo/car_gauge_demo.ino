@@ -15,6 +15,8 @@
  *     rozet kalıntısı ("NSOR YOK") sorunu bitti.
  *   · Arc açı konvansiyonu kaynaktan doğrulandı: 0°=alt, 180°=üst,
  *     artan açı saat yönü → 60°..300° sweep doğru.
+ *   · Seri teşhis logu (115200): [boot] reset sebebi, [heap],
+ *     [sprite] tahsis, [page], [sensor] durum değişimi + ham ADC.
  *
  *  v5.0 temeli:
  *   · TFT_eSPI + drawSmoothArc (sub-pixel AA) — "kare kare" bitti
@@ -43,6 +45,7 @@
 #include <TFT_eSPI.h>
 #include <XPT2046_Touchscreen.h>
 #include <math.h>
+#include <esp_system.h>   // esp_reset_reason()
 
 // FreeFont'lar TFT_eSPI tarafından LOAD_GFXFF (User_Setup.h) ile
 // otomatik dahil ediliyor — ek include yapmamak gerek (çift tanım hatası).
@@ -318,11 +321,13 @@ float ntcToTemp(int adc) {
 void readSensors() {
   uint32_t now = millis();
 
-  float t1 = ntcToTemp(analogRead(PIN_TEMP1));
+  int   a1 = analogRead(PIN_TEMP1);
+  float t1 = ntcToTemp(a1);
   sOK.coolant = !isnan(t1);
   if (sOK.coolant) car.coolant = t1;
 
-  float t2 = ntcToTemp(analogRead(PIN_TEMP2));
+  int   a2 = analogRead(PIN_TEMP2);
+  float t2 = ntcToTemp(a2);
   sOK.oilTemp = !isnan(t2);
   if (sOK.oilTemp) car.oilTemp = t2;
 
@@ -355,6 +360,14 @@ void readSensors() {
   }
 
   if (sOK.gps) car.tripKm += car.speed * (SENSOR_MS / 3600000.0f);
+
+  static uint32_t tRawLog = 0;
+  if (now - tRawLog >= 2000) {
+    tRawLog = now;
+    Serial.printf("[sensor] adc t1=%d t2=%d pres=%d vbat=%d (%lumV) rpm=%.0f gps=%d spd=%.1f\n",
+                  a1, a2, ap, av, (unsigned long)analogReadMilliVolts(PIN_VBAT),
+                  car.rpm, (int)sOK.gps, car.speed);
+  }
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -394,10 +407,39 @@ void updateSim() {
 }
 
 // ══════════════════════════════════════════════════════════════
+//  SERİ TEŞHİS LOGU (115200) — /yukle skill'i bu satırları özetler
+//  [boot] reset sebebi: BROWNOUT = besleme düştü (araçta marş anı)
+//  [heap] maxAlloc = tek seferde ayrılabilecek en büyük blok;
+//         motor sayfasının arc sprite'ı ~54 KB ister
+// ══════════════════════════════════════════════════════════════
+static const char* resetReasonStr() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "POWERON";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT";
+    case ESP_RST_PANIC:     return "PANIC";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:       return "WDT";
+    case ESP_RST_SW:        return "SW";
+    case ESP_RST_EXT:       return "EXT";
+    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP";
+    default:                return "DIGER";
+  }
+}
+
+static void logHeap(const char* where) {
+  Serial.printf("[heap] %s free=%lu minFree=%lu maxAlloc=%lu\n", where,
+                (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)ESP.getMinFreeHeap(),
+                (unsigned long)ESP.getMaxAllocHeap());
+}
+
+// ══════════════════════════════════════════════════════════════
 //  SETUP
 // ══════════════════════════════════════════════════════════════
 void setup() {
   Serial.begin(115200);
+  Serial.printf("\n[boot] Sierra v5.1 reset=%s\n", resetReasonStr());
   randomSeed(analogRead(0));
 
   pinMode(PIN_TEMP1,  INPUT);
@@ -426,6 +468,7 @@ void setup() {
     as[i] = {-1.0f, false, 0};
   }
 
+  logHeap("setup");
   splashScreen();
 }
 
@@ -490,6 +533,8 @@ void loop() {
   // Sensor durumu değişti mi? Evetse sayfayı tam yeniden çiz
   // (eski sensorWarn rozeti / placeholder kalıntılarını temizler)
   if (memcmp(&lastRenderSOK, &sOK, sizeof(SensorOK)) != 0) {
+    Serial.printf("[sensor] durum degisti cool=%d oil=%d pres=%d rpm=%d gps=%d vbat=%d\n",
+                  sOK.coolant, sOK.oilTemp, sOK.oilPres, sOK.rpm, sOK.gps, sOK.vbat);
     pgInit = true;
     return;
   }
@@ -535,6 +580,7 @@ void splashScreen() {
 //  SAYFA YÖNETİMİ
 // ══════════════════════════════════════════════════════════════
 void changePage(int p) {
+  Serial.printf("[page] %d demo=%d\n", p, (int)demoMode);
   pg     = p;
   pgInit = true;
   bsOilP = {-1, 0};
@@ -890,8 +936,17 @@ static bool ensureArcSprite(int edge) {
   if (arcSprEdge == edge) return true;
   if (arcSprEdge != 0) { arcSpr.deleteSprite(); arcSprEdge = 0; }
   arcSpr.setColorDepth(16);
-  if (!arcSpr.createSprite(edge, edge)) return false;   // void*, NULL = başarısız
+  if (!arcSpr.createSprite(edge, edge)) {             // void*, NULL = başarısız
+    static int failEdge = 0;                          // her frame loglamasın
+    if (failEdge != edge) {
+      failEdge = edge;
+      Serial.printf("[sprite] arc %dx%d FAIL (gerekli %d B)\n", edge, edge, edge * edge * 2);
+      logHeap("arc-fail");
+    }
+    return false;
+  }
   arcSprEdge = edge;
+  Serial.printf("[sprite] arc %dx%d OK (%d B)\n", edge, edge, edge * edge * 2);
   return true;
 }
 
@@ -999,6 +1054,12 @@ static void drawValueSprite(int16_t cx, int16_t yTop, int maxChars,
   spr.setColorDepth(16);
   if (!spr.createSprite(sw, sh)) {
     // RAM yetersizse direkt çiz (geri dönüş — flicker'lı)
+    static uint32_t tFailLog = 0;                    // her frame loglamasın
+    if (millis() - tFailLog > 5000) {
+      tFailLog = millis();
+      Serial.printf("[sprite] deger %dx%d FAIL\n", sw, sh);
+      logHeap("deger-fail");
+    }
     tft.fillRect(cx - sw / 2, yTop, sw, sh, bg);
     tft.setFreeFont(f);
     tft.setTextDatum(MC_DATUM);
