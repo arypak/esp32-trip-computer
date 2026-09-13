@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/derle.sh",
+            "timeout": 300,
+            "statusMessage": "ESP32 derleme kontrolü…"
+          }
+        ]
+      }
+    ]
+  }
+}
