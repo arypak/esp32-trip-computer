@@ -11,6 +11,7 @@
 //    ALARMLAR  liste (anahtar = ac/kapa, satir = duzenle) ve duzenleme sayfasi
 //    GPS       modul durumu
 //    BAGLANTI  kablosuz guncelleme, hotspot, hava durumu, dis sensor (baglanti.ino)
+//    KAYIT     surus kaydi ac / kapa, durum, doluluk (kayit.ino)
 //  ALARMLAR'in altinda SESLI UYARI (ac / kapa, DENE).
 //  Kirmizi bolge DEVIR alarminin ust siniriyla ayni deger: vites isigi ondan
 //  2000 rpm once yanar. Alarm sinirlari metrik saklanir (TFT ile ortak NVS);
@@ -25,7 +26,7 @@
 // ════════════════════════════════════════════════════════════════
 
 static const uint8_t SAYFA_GORUNUM = 5, SAYFA_OZEL = 6, SAYFA_EKRAN = 7, SAYFA_GOSTERGE = 8, SAYFA_ALARMLAR = 9,
-                     SAYFA_DUZENLE = 10, SAYFA_GPS = 11, SAYFA_BAGLANTI = 15;
+                     SAYFA_DUZENLE = 10, SAYFA_GPS = 11, SAYFA_BAGLANTI = 15, SAYFA_KAYIT = 16;
 
 static bool          setOpen    = false;
 static uint8_t       setPage    = SAYFA_GORUNUM;
@@ -387,6 +388,7 @@ void settingsUpdate(unsigned long now) {
     case SAYFA_DUZENLE:  duzenleYaz();    break;
     case SAYFA_GPS:      gpsYaz();        break;
     case SAYFA_BAGLANTI: baglantiYaz();   break;
+    case SAYFA_KAYIT:    kayitYaz();      break;
   }
 }
 
@@ -481,7 +483,8 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
   // Soldaki bolumler
   if (x < 212 && y >= AYAR_SB_Y0) {
     int k = (y - AYAR_SB_Y0) / AYAR_SB_ADIM;
-    static const uint8_t hedef[AYAR_SB_N] = { SAYFA_GORUNUM, SAYFA_EKRAN, SAYFA_GOSTERGE, SAYFA_ALARMLAR, SAYFA_GPS, SAYFA_BAGLANTI };
+    static const uint8_t hedef[AYAR_SB_N] = { SAYFA_GORUNUM, SAYFA_EKRAN, SAYFA_GOSTERGE, SAYFA_ALARMLAR, SAYFA_GPS, SAYFA_BAGLANTI,
+                                              SAYFA_KAYIT };
     if (k >= 0 && k < AYAR_SB_N && (y - AYAR_SB_Y0) % AYAR_SB_ADIM < 52) settingsGo(hedef[k]);
     return;
   }
@@ -528,6 +531,10 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
           Serial.printf("[ayar] gece modu %s\n", k ? "OTOMATIK" : "KAPALI");
         }
       }
+      break;
+
+    case SAYFA_KAYIT:
+      if (x >= 696 && y >= KAYIT_ANAHTAR_Y && y < KAYIT_ANAHTAR_Y + 44) kayitAcKapa();
       break;
 
     case SAYFA_BAGLANTI:

@@ -347,6 +347,14 @@
 #define VP_AYAR_GECE_PARLAKLIK    0x52E1
 #define VP_AYAR_GECE_YUZDE        0x52E2
 #define VP_SES_ANAHTAR            0x52E8
+#define VP_KAYIT_ANAHTAR          0x52F0
+#define VP_KAYIT_DURUM            0x52F1
+#define VP_KAYIT_DK               0x52F2
+#define VP_KAYIT_SN0              0x52F3
+#define VP_KAYIT_SN1              0x52F4
+#define VP_KAYIT_ADET             0x52F5
+#define VP_KAYIT_DOLULUK          0x52F6
+#define VP_KAYIT_BOS_SAAT         0x52F7
 
 #define SP_RPM_P0                 0x7000
 #define SP_GAZ_CUBUK_P0           0x7010
@@ -465,7 +473,7 @@
 #define ALARM_SATIR_ADIM          48
 #define ALARM_SATIR_Y0            64
 #define AYAR_SB_ADIM              56
-#define AYAR_SB_N                 6
+#define AYAR_SB_N                 7
 #define AYAR_SB_Y0                68
 #define BAG_GUNC_Y                64
 #define BAG_HAVA_Y                320
@@ -483,6 +491,7 @@
 #define GMETRE_MAX_G100           120
 #define GMETRE_R                  136
 #define KARO_N                    21
+#define KAYIT_ANAHTAR_Y           64
 #define OZEL_NOKTA_DX             81
 #define OZEL_NOKTA_X0             252
 #define OZEL_SATIR0_Y             122

@@ -1119,8 +1119,9 @@ let gSun: Glyph = { c, x, y, h in
     stroke(c, lineP([(x + 12 + cos(a) * 8.5, y + 12 + sin(a) * 8.5), (x + 12 + cos(a) * 11.5, y + 12 + sin(a) * 11.5)]), h, 1.7)
   }
 }
+let gRec: Glyph = { c, x, y, h in stroke(c, circ(x + 12, y + 12, 10), h, 1.6); fill(c, circ(x + 12, y + 12, 4.5), h) }
 let SET_SECTIONS: [(String, Glyph)] = [("GÖRÜNÜM", gPalette), ("EKRAN", gSun), ("GÖSTERGE", gGauge), ("ALARMLAR", gBell), ("GPS", gPin),
-                                       ("BAĞLANTI", gWifi)]
+                                       ("BAĞLANTI", gWifi), ("KAYIT", gRec)]
 let SB_X: F = 16, SB_W: F = 184, SB_Y0: F = 68, SB_H: F = 48, SB_STEP: F = 56
 let SX0: F = 228, SX1: F = 780
 defines["AYAR_SB_Y0"] = Int(SB_Y0); defines["AYAR_SB_ADIM"] = Int(SB_STEP); defines["AYAR_SB_N"] = SET_SECTIONS.count
@@ -1972,6 +1973,41 @@ do {
     varIcon(p, "surum_nokta\(k)", 0x52D3, x: 520 + k * 40 - 10, y: 446 - th / 2, vmin: 1, vmax: 1, iconMin: nokta, iconMax: nokta,
             spName: "surum_nokta\(k)_p15")
   }
+}
+
+
+// ===== SAYFA 16: KAYIT (surus kaydi) =====
+let kayitDurum0 = stateIcon("KAPALI", hTXT3, w: 240); _ = stateIcon("ECU VERİSİ BEKLENİYOR", hWARN, w: 240)
+_ = stateIcon("KAYDEDİYOR", hDANGER, w: 240); _ = stateIcon("HAFIZA HAZIRLANIYOR", hWARN, w: 240); _ = stateIcon("HAFIZA YOK", hDANGER, w: 240)
+defines["KAYIT_ANAHTAR_Y"] = 64
+saveJPEG(imageH(W, H, hBG) {
+  settingsStatic(6)
+  panel(228, 64, 552, 44)
+  ctext("SÜRÜŞ KAYDI (OTOMATİK)", 244, 86, sf(13.5), hTEXT)
+  panel(228, 116, 552, 124)
+  for (k, s) in ["DURUM", "BU KAYIT", "KAYITLAR", "HAFIZA"].enumerated() { ctext(s, 244, 134 + F(k) * 28, sf(11.5, "Bold"), hTXT3, kern: 1.2) }
+  ikiNokta(400, 162, 1.6, hTEXT)
+  ctext("adet", 410, 190, sf(12), hTXT2)
+  ctext("% dolu", 404, 218, sf(12), hTXT2)
+  ctext("yaklaşık", 486, 218, sf(12), hTXT2)
+  ctext("saat boş", 610, 218, sf(12), hTXT2)
+  let ip = ["Saniyede 10 satır: devir, MAP, sıcaklıklar, gaz, akü, VE, enjektör, avans, düzeltmeler, yakıt ve GPS.",
+            "Her sürüş ayrı dosya; ECU verisi gelince başlar, 5 sn kesilince biter. Hafıza dolunca en eski silinir.",
+            "İndirmek için: BAĞLANTI'dan kablosuz güncellemeyi aç, bilgisayar ya da telefonla",
+            "http://sierra.local/kayit adresini aç (Excel ya da MegaLogViewer biçimi)."]
+  for (k, s) in ip.enumerated() { ctext(s, 232, 266 + F(k) * 24, sf(11.5), k == 3 ? hTXT2 : hTXT3) }
+}, "\(OUT)/32/16.png")
+do {
+  let p = 16
+  let th = digH("tbl_white"), t0 = digitSets["tbl_white"]!["icon0"] as! Int
+  varIcon(p, "kayit_anahtar", 0x52F0, x: 712, y: 70, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1)
+  varIcon(p, "kayit_durum", 0x52F1, x: 356, y: 118, vmin: 1, vmax: 5, iconMin: kayitDurum0, iconMax: kayitDurum0 + 4)
+  artVar(p, "kayit_dk", 0x52F2, x: 396, y: 162 - th / 2, set: "tbl_white", digits: 3, right: true)
+  varIcon(p, "kayit_sn0", 0x52F3, x: 405, y: 162 - th / 2, vmin: 0, vmax: 9, iconMin: t0, iconMax: t0 + 9)
+  varIcon(p, "kayit_sn1", 0x52F4, x: 421, y: 162 - th / 2, vmin: 0, vmax: 9, iconMin: t0, iconMax: t0 + 9)
+  artVar(p, "kayit_adet", 0x52F5, x: 402, y: 190 - th / 2, set: "tbl_white", digits: 4, right: true)
+  artVar(p, "kayit_doluluk", 0x52F6, x: 398, y: 218 - th / 2, set: "tbl_white", digits: 3, right: true)
+  artVar(p, "kayit_bos_saat", 0x52F7, x: 602, y: 218 - th / 2, set: "tbl_white", digits: 3, decimals: 1, right: true)
 }
 
 // ---------------- kontroller.json ----------------

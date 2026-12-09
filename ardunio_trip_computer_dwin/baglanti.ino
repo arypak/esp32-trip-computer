@@ -127,6 +127,7 @@ static void webAna() {
          "<label><input type=checkbox name=hava value=1 ");
   if (havaAcik) h += "checked";
   h += F("> Internetten hava durumu (yaklasik konum Open-Meteo'ya gider)</label><button>Kaydet</button></form>"
+         "<p><a href='/kayit' style='color:#4a9eff'>Surus kayitlari</a></p>"
          "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p></body></html>");
   web.send(200, "text/html; charset=utf-8", h);
 }
@@ -367,10 +368,15 @@ void guncellemeModu(bool ac) {
     ArduinoOTA.onEnd(otaBitti);
     ArduinoOTA.onError(otaHata);
     ArduinoOTA.begin();
-    web.on("/", HTTP_GET, webAna);
-    web.on("/kaydet", HTTP_POST, webKaydet);
-    web.on("/blok", HTTP_POST, blokBitti, blokAl);
-    web.on("/ekran_bitti", HTTP_POST, ekranBitti);
+    static bool rotalar = false;          // web adresleri bir kez (mod acilip kapandikca birikmesin)
+    if (!rotalar) {
+      rotalar = true;
+      web.on("/", HTTP_GET, webAna);
+      web.on("/kaydet", HTTP_POST, webKaydet);
+      web.on("/blok", HTTP_POST, blokBitti, blokAl);
+      web.on("/ekran_bitti", HTTP_POST, ekranBitti);
+      kayitWebKaydet();                   // /kayit (kayit.ino)
+    }
     web.begin();
     guncAcilisMs = millis();
     Serial.printf("[wifi] guncelleme modu acik: %s, 192.168.4.1\n", apAd);

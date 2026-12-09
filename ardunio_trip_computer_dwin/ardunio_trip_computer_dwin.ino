@@ -10,6 +10,11 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
+#include <esp_littlefs.h>
+#include <esp_partition.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "dwin_arayuz.h"
 #include "surum.h"
 
@@ -72,6 +77,42 @@ static const int KART_Y[3] = { 66, 182, 298 };
 
 // .ino otomatik prototipleri ilk fonksiyondan once eklenir: tipler burada
 struct Smooth { float val; bool init; };
+
+// Surus kaydi (kayit.ino): satir ve dosya basi. Ayrintilar kayit.ino'da.
+struct __attribute__((packed)) KayitSatir {
+  uint32_t ms;          // kayit basindan
+  uint16_t rpm;
+  uint16_t map10;       // kPa x10
+  int16_t  clt;         // C
+  int8_t   iat;         // C
+  uint8_t  tps;         // %
+  uint8_t  aku10;       // V x10
+  uint8_t  ve;          // %
+  uint16_t pw100;       // ms x100
+  uint8_t  duty;        // %
+  int16_t  avans10;     // derece x10
+  uint8_t  ego;         // %
+  uint8_t  isinma;      // %
+  uint8_t  dwell10;     // ms x10
+  uint16_t bitler;      // ECU motor bitleri, bit 8 kapali cevrim
+  uint16_t yakit100;    // L/saat x100, 0xFFFF yok
+  uint16_t hiz10;       // km/h x10 (GPS), 0xFFFF yok
+  int32_t  enlem, boylam;   // 1e-7 derece
+  int16_t  rakim;       // m
+  uint8_t  uydu;
+};
+static_assert(sizeof(KayitSatir) == 39, "kayit satiri 39 bayt");
+
+// Dosya basi. Saat: ilk gecerli GPS saati (UTC) ve o andaki satirin ms'i; satir saati = saat + (ms - zamanMs)
+struct __attribute__((packed)) KayitBaslik {
+  char     imza[4];     // "SRK1"
+  uint8_t  surum, satirBoy, demo, zamanVar;
+  uint16_t yil;
+  uint8_t  ay, gun, saat, dakika, saniye;
+  uint32_t zamanMs;
+  uint8_t  bos[13];
+};
+static_assert(sizeof(KayitBaslik) == 32, "kayit basligi 32 bayt");
 
 enum UiState : uint8_t { UI_BOOT, UI_WAITING, UI_CONNECTED, UI_NODATA, UI_DASH, UI_SETTINGS };
 
@@ -1010,7 +1051,7 @@ static const char *resetSebebi() {
   }
 }
 
-// USB seri komutlari (masada): "gunc" guncelleme modunu acar, "surum" yazar
+// USB seri komutlari (masada): "gunc" guncelleme modunu acar, "surum" yazar, "demo" demoyu ac / kapa
 static void seriKomut() {
   static char satir[24];
   static uint8_t n = 0;
@@ -1020,6 +1061,7 @@ static void seriKomut() {
       satir[n] = 0;
       if (strcmp(satir, "gunc") == 0) guncellemeModu(true);
       else if (strcmp(satir, "surum") == 0) Serial.printf("[surum] %d.%d.%d\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA);
+      else if (strcmp(satir, "demo") == 0) toggleDemo();
       n = 0;
     } else if (n < sizeof satir - 1) {
       satir[n++] = c;
@@ -1044,6 +1086,7 @@ void setup() {
   perfBaslat();       // en iyi dereceler, rollout, tur cizgisi
   yolBaslat();        // yolculuk, ev, son konum, barometre gecmisi
   baglantiBaslat();   // WiFi kapali baslar; BME280 aranir
+  kayitBaslat();      // surus kaydi: dosya sistemi ayri gorevde baglanir
   gpsOrnekBagla(gpsOrnekGeldi);
 
   setStatusLed(LED_BOOT);
@@ -1074,12 +1117,13 @@ void loop() {
 
   if (core8Found && serialReady) {
     if (demoMode) demoMode = false;     // gercek ECU gelince demo biter
-    if (ecuPoll()) hadData = true;
+    if (ecuPoll()) { hadData = true; kayitCerceve(); }
     ecuDataLost();                      // veri kesilirse lastGoodFrameMs = 0
   }
   else if (demoMode && now - lastDemoMs >= REQUEST_INTERVAL_MS) {
     lastDemoMs = now;
     updateDemoFrame();
+    kayitCerceve();
   }
 
   gpsPoll();
@@ -1093,6 +1137,7 @@ void loop() {
   // Ekran dosyasi WiFi'den yaziliyor: cizim, dokunma ve sayfa bekcisi dursun (baglanti.ino)
   if (ekranGuncellemede()) { delay(1); return; }
   yolKaydet(now);
+  kayitGuncelle(now);
   handleTouch(now);
 
   UiState wanted = wantedUiState();

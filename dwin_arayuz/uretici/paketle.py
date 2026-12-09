@@ -72,9 +72,16 @@ def icl_blok(jpg):
     return struct.pack('>HHHI', w, h, hl, len(veri)) + bas + sos + veri, w, h
 
 
-def icl_yaz(resimler, yol):
-    """resimler: {id: jpeg_bayt}"""
-    max_id = max(resimler)
+# Ikon listesine (dosya basindaki ofset tablosu) sabit yer: yeni ikon eklenince tablo uzayip arkasindaki
+# butun resimleri kaydirmasin. Yoksa WiFi ile yazarken (wifi_yaz.py, 32 KB bloklar) tek ikon eklemek bile
+# butun dosyayi degistiriyordu (2026-12-09: 40.ICL'de 5 ikon -> 145 blogun hepsi). Kullanilmayan girisler 0
+# (DGUS da eksik numaralara 0 yazar); dosya basi (blok 0), CRC ve sona eklenenler degisir.
+ICL_TABLO = {16: 128, 32: 64, 40: 4096}
+
+
+def icl_yaz(resimler, yol, tablo=0):
+    """resimler: {id: jpeg_bayt}; tablo: ofset tablosu en az bu kadar giris (yer ayirma)"""
+    max_id = max(max(resimler), tablo - 1)
     bas = 16 + 4 * (max_id + 1)
     ofsetler = [0] * (max_id + 1)
     govde = bytearray()
@@ -223,7 +230,7 @@ def main():
         klasor = os.path.join(build, str(no))
         if not os.path.isdir(klasor):
             continue
-        n = icl_yaz(oku(klasor, ANIM_KALITE if no in (23, 36) else JPEG_KALITE), os.path.join(cikis, '%d.ICL' % no))
+        n = icl_yaz(oku(klasor, ANIM_KALITE if no in (23, 36) else JPEG_KALITE), os.path.join(cikis, '%d.ICL' % no), ICL_TABLO.get(no, 0))
         son = no + blok(n) - 1
         print('%d.ICL %d bayt, blok %d..%d (sinir %d)' % (no, n, no, son, ICL_SON_BLOK[no]))
         assert son <= ICL_SON_BLOK[no], '%d.ICL sonraki dosyanin alanina tasiyor' % no
