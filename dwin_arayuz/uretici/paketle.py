@@ -185,10 +185,25 @@ def baslik(j, yol):
     open(yol, 'w').write('\n'.join(L) + '\n')
 
 
+# Ayni VP kelimesini iki farkli degisken kullanmasin: 32 bitlik sanatsal degisken (vpmode 1 / 6) iki kelime,
+# 64 bit (4) dort kelime kaplar. Ayni taban adresi paylasan kontroller (ayni deger, cok sayfa) sorun degil.
+# 2026-12-09: surum (0x52CA, 32 bit) ikinci kelimesi yuzde ortusuyle (0x52CB) cakisti, ikisi titredi.
+def vp_cakisma_denetle(j):
+    sahip = {}
+    for s in j['pages']:
+        for c in s['controls']:
+            n = 4 if (c['type'] == 'art' and c.get('vpmode') == 4) else 2 if (c['type'] == 'art' and c.get('vpmode') in (1, 6)) else 1
+            for k in range(n):
+                sahip.setdefault(c['vp'] + k, set()).add(c['vp'])
+    hatalar = ['0x%04X: %s' % (w, ', '.join('0x%04X' % b for b in sorted(t))) for w, t in sorted(sahip.items()) if len(t) > 1]
+    assert not hatalar, 'VP cakismasi (kelime: tabanlar):\n  ' + '\n  '.join(hatalar)
+
+
 def main():
     build, cikis, h = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(cikis, exist_ok=True)
     j = json.load(open(os.path.join(build, 'kontroller.json')))
+    vp_cakisma_denetle(j)
 
     def oku(klasor, kalite):
         # PNG -> baseline JPEG (libjpeg): restart isareti yok, DQT ve DHT ayri segmentler, 4:4:4

@@ -1957,13 +1957,13 @@ do {
   varIcon(p, "bag_kapak", 0x52CC, x: 352, y: 118, vmin: 1, vmax: 1, iconMin: bagKapak1, iconMax: bagKapak1)
   varIcon(p, "bag_durum", 0x52C4, x: 356, y: 202, vmin: 1, vmax: 3, iconMin: bagDurum0, iconMax: bagDurum0 + 2)
   artVar(p, "bag_yuzde", 0x52C5, x: 624, y: 218 - th / 2, set: "tbl_white", digits: 3, right: true)
-  varIcon(p, "bag_yuzde_kapak", 0x52CB, x: 560, y: 202, vmin: 1, vmax: 1, iconMin: bagKapak2, iconMax: bagKapak2)
+  varIcon(p, "bag_yuzde_kapak", 0x52CE, x: 560, y: 202, vmin: 1, vmax: 1, iconMin: bagKapak2, iconMax: bagKapak2)
   varIcon(p, "bag_hotspot", 0x52C6, x: 520, y: 254, vmin: 1, vmax: 5, iconMin: hotDurum0, iconMax: hotDurum0 + 4)
   varIcon(p, "bag_hava", 0x52C7, x: 712, y: 326, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1)
   artVar(p, "bag_hava_dk", 0x52C8, x: 594, y: 342 - th / 2, set: "tbl_white", digits: 3, right: true)
   varIcon(p, "bag_hava_kapak", 0x52CD, x: 520, y: 326, vmin: 1, vmax: 1, iconMin: bagKapak2, iconMax: bagKapak2)
   varIcon(p, "bag_sensor", 0x52C9, x: 520, y: 378, vmin: 1, vmax: 2, iconMin: sensorDurum0, iconMax: sensorDurum0 + 1)
-  artVar(p, "bag_surum", 0x52CA, x: 520, y: 446 - th / 2, set: "tbl_white", digits: 6, vpmode: 6)
+  artVar(p, "bag_surum", 0x52CA, x: 520, y: 446 - th / 2, set: "tbl_white", digits: 6, vpmode: 6)   // 32 bit: 0x52CA-CB
 }
 
 // ---------------- kontroller.json ----------------

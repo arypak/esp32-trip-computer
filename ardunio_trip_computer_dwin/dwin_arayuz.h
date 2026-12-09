@@ -336,9 +336,9 @@
 #define VP_BAG_HAVA_DK            0x52C8
 #define VP_BAG_SENSOR             0x52C9
 #define VP_BAG_SURUM              0x52CA
-#define VP_BAG_YUZDE_KAPAK        0x52CB
 #define VP_BAG_KAPAK              0x52CC
 #define VP_BAG_HAVA_KAPAK         0x52CD
+#define VP_BAG_YUZDE_KAPAK        0x52CE
 #define VP_AYAR_GECE              0x52E0
 #define VP_AYAR_GECE_PARLAKLIK    0x52E1
 #define VP_AYAR_GECE_YUZDE        0x52E2
