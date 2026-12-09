@@ -50,6 +50,45 @@ void sesGuncelle(unsigned long now) {
 }
 
 
+// ---------------- uyari LED'i ----------------
+//
+//  v2-S3 kart, kart disi ve istege bagli: EXT pin 3 (GPIO2) -> 150 ohm -> kirmizi LED -> EXT pin 2 (GND).
+//  Susturulmamis kirmizi alarmda ekrandaki kirmizi kutuyla ayni saatte yanip soner (250 ms), susturulunca
+//  alarm bitene kadar sabit yanar; sari alarmda yanmaz. Parlakligi ekran isigini izler (gece kisik).
+//  Lamba testi: acilis ekrani boyunca, en az 1 sn yanar (ECU USB'si acilamazsa sabit kalir: ariza).
+//  LED takili degilse pin bosta; zarari yok.
+
+static const int     UYARI_LED    = 2;
+static uint8_t       ledDurum     = 0xFF;   // 0 sonuk, 1 sabit, 2 yanip soner
+static uint8_t       ledDuty      = 0xFF;
+static unsigned long ledTestBitis = 0;
+
+static uint8_t ledParlaklik() {
+  uint32_t pct = ((geceAktif ? geceSeviye : blSeviye) + 1) * 10;   // ekran isigi %10..%100
+  return (uint8_t)max<uint32_t>(8, 255UL * pct * pct / 10000);      // goz karesel algilar; en az %3
+}
+
+void uyariLedBaslat() {
+  ledcAttach(UYARI_LED, 1000, 8);
+  ledDuty = ledParlaklik();
+  ledcWrite(UYARI_LED, ledDuty);
+  ledTestBitis = millis() + 1000;
+}
+
+void uyariLedGuncelle(unsigned long now) {
+  uint8_t d = (long)(now - ledTestBitis) < 0 ? 1
+            : alarmKirmiziSuruyor()           ? 2
+            : alarmKirmiziVar()               ? 1 : 0;
+  if (d != ledDurum) {
+    ledDurum = d;
+    Serial.printf("[led] %s\n", d == 2 ? "yanip soner" : d == 1 ? "sabit" : "sonuk");
+  }
+  bool yan = d == 1 || (d == 2 && (millis() / 250) % 2 == 0);       // alarmlar.ino flashStyle ile ayni saat
+  uint8_t duty = yan ? ledParlaklik() : 0;
+  if (duty != ledDuty) { ledDuty = duty; ledcWrite(UYARI_LED, duty); }
+}
+
+
 // ---------------- gece modu ----------------
 
 static unsigned long geceSonMs = 0;

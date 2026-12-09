@@ -33,6 +33,8 @@
 //   Ekran (HMI soketi)  RX2 <- GPIO41, TX2 -> GPIO42 (R15 1k), 115200 8N1
 //   GPS (NEO-M8N)       TX -> GPIO18, RX -> GPIO17 (UART1)
 //   ECU                 USB1 soketi (GPIO19/20, USB host)
+//   Uyari LED'i         EXT pin 3 (GPIO2) -> 150 ohm -> LED -> EXT pin 2 (GND), istege bagli
+//   Dis sensor BME280   OLED soketi (SDA 8, SCL 9), istege bagli; pin sirasi modulden farkli, kabloyla
 // Masa denemesi: ESP32-S3 Super Mini, ekran GPIO4/5, ECU yok
 //   (derlerken -DSUPER_MINI; ECU USB'si yok, demo icin ortaya basili tut).
 //
@@ -1090,6 +1092,7 @@ void setup() {
   gpsOrnekBagla(gpsOrnekGeldi);
 
   setStatusLed(LED_BOOT);
+  uyariLedBaslat();   // EXT pin 3 (GPIO2): lamba testi acilis ekrani boyunca
   gpsBegin(18, 17);   // UART1; NAV-PVT gelmezse gpsPoll ayari tekrarlar
 
   showBootScreen();
@@ -1131,6 +1134,7 @@ void loop() {
   alarmsUpdate(now);
   olcumTakip();
   sesGuncelle(now);
+  uyariLedGuncelle(now);
   geceGuncelle(now);
   perfGpsModu(now);
   baglantiGuncelle(now);

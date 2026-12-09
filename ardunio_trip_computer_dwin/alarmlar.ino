@@ -268,6 +268,13 @@ bool alarmKirmiziSuruyor() {
 }
 
 
+// Kirmizi alarm var mi, susturulmus olsa da (uyari LED'i sabit yanar, ses_gece.ino)
+bool alarmKirmiziVar() {
+  for (uint8_t i = 0; i < AL_COUNT; i++) if (alarmRun[i].level == BOX_ALARM) return true;
+  return false;
+}
+
+
 // Ust bara kisa dokunus: yanip sonen alarmlari sustur. Yoksa false.
 bool alarmAcknowledge() {
 
