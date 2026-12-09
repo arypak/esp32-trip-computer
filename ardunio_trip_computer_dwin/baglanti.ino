@@ -1,0 +1,347 @@
+// ════════════════════════════════════════════════════════════════
+//  BAGLANTI (AYARLAR > BAGLANTI, ekran resmi 15)
+//
+//  KABLOSUZ GUNCELLEME: ESP32 kendi agini acar (SIERRA-nnnn, WPA2). Ag no
+//  ve 8 haneli sifre ilk acilista rastgele uretilir, NVS'te kalir, ekranda
+//  yazar. Acikken:
+//    - ArduinoOTA: Mac bu aga baglanip 192.168.4.1'e yazilim yukler
+//      (ekranda YAZILIM GUNCELLENIYOR ve yuzde; bitince yeniden baslar).
+//    - Web sayfasi http://192.168.4.1: telefon hotspot adi / sifresi ve
+//      internetten hava durumu secimi.
+//    Kimse baglanmazsa 20 dk sonra kendiliginden kapanir.
+//  HAVA DURUMU: ayarliysa 30 dk'da bir (basarisizsa 5 dk) telefon
+//  hotspot'una baglanir, Open-Meteo'dan (hesap gerekmez) son konumun
+//  havasini ceker, baglantiyi keser. Konum 2 ondalikla (~1 km) gider.
+//  Cekim ayri gorevde (cekirdek 0): gosterge takilmaz. Guncelleme modu
+//  acikken cekilmez.
+//  DIS SENSOR: BME280 / BMP280, PCB'deki OLED soketinde (I2C: SDA 8,
+//  SCL 9; adres 0x76 ya da 0x77). Aciliste aranir, 2 sn'de bir okunur.
+// ════════════════════════════════════════════════════════════════
+
+static WebServer     web(80);
+static bool          guncAcik     = false;
+static unsigned long guncAcilisMs = 0;
+static volatile uint8_t otaYuzde  = 0;
+static volatile bool otaSuruyor   = false;
+static uint16_t      apNo         = 0;
+static uint32_t      apSifre      = 0;
+static char          apAd[16];
+
+static bool          havaAcik     = false;
+static char          wifiSsid[33] = "";
+static char          wifiSifre[65] = "";
+static TaskHandle_t  havaGorevi   = nullptr;
+static volatile bool havaIstek    = false, havaMesgul = false, havaHazir = false;
+static volatile uint8_t hotSon    = 0;       // son deneme: 0 yok, 3 baglaniyor, 4 basarili, 5 bulunamadi
+static HavaDurumu    havaGelen;
+static double        havaLat = 0, havaLon = 0;
+static unsigned long havaSonDenemeMs = 0;
+
+static uint8_t       bmeAdr = 0;
+static bool          bmeNem = false;
+static Bme280Kalib   bmeK;
+static unsigned long bmeSonMs = 0;
+
+
+// Derleme tarihi YYMMDD (AYARLAR > BAGLANTI > YAZILIM SURUMU; guncelleme tuttu mu bakmak icin)
+uint32_t surumNo() {
+  static const char *AY = "JanFebMarAprMayJunJulAugSepOctNovDec";
+  const char *d = __DATE__;                       // "Dec  9 2026"
+  int ay = 1;
+  for (int i = 0; i < 12; i++) if (strncmp(AY + i * 3, d, 3) == 0) ay = i + 1;
+  int gun = atoi(d + 4), yil = atoi(d + 7);
+  return (uint32_t)(yil % 100) * 10000 + ay * 100 + gun;
+}
+
+
+// ---------------- OTA ekrani (durum sayfasi, mesaj 5 + cubuk) ----------------
+
+static void otaEkran(uint8_t y) {
+  if (y == 0) {
+    sayfaYap(PAGE_STATUS);
+    uint16_t sahne[2] = { ACILIS_SOL_SON, ACILIS_SAG_SON };
+    yazBlokD(VP_ACILIS_SOL, sahne, 2);
+    yazD(VP_ACILIS_ROZET, ACILIS_ROZET_SON);
+    yazD(VP_DURUM_MESAJ, 5);
+    yazD(VP_DEMO_IPUCU, 0);
+  }
+  yazD(VP_ACILIS_CUBUK, y);
+  yazD(VP_ACILIS_YUZDE, y);
+}
+
+static void otaBasladi() { otaSuruyor = true; otaYuzde = 0; otaEkran(0); Serial.println("[ota] basladi"); }
+static void otaIlerledi(unsigned int a, unsigned int b) {
+  uint8_t y = b ? (uint8_t)((uint64_t)a * 100 / b) : 0;
+  if (y != otaYuzde) { otaYuzde = y; otaEkran(y); }
+}
+static void otaBitti() { otaEkran(100); Serial.println("[ota] bitti, yeniden basliyor"); }
+static void otaHata(ota_error_t e) {
+  otaSuruyor = false;
+  Serial.printf("[ota] hata %u\n", (unsigned)e);
+  ekranSayfasi = -1;                              // sayfa bekcisi dogru sayfaya dondurur
+}
+
+
+// ---------------- web sayfasi ----------------
+
+static String htmlKacis(const char *s) {
+  String r;
+  for (; *s; s++) {
+    switch (*s) {
+      case '<': r += "&lt;"; break;
+      case '>': r += "&gt;"; break;
+      case '&': r += "&amp;"; break;
+      case '"': r += "&quot;"; break;
+      case '\'': r += "&#39;"; break;
+      default: r += *s;
+    }
+  }
+  return r;
+}
+
+static void webAna() {
+  String h = F("<!DOCTYPE html><html lang=tr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+               "<title>Sierra</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;margin:20px;"
+               "max-width:480px}h2{font-size:20px}.k{background:#15191d;padding:14px;border-radius:12px;margin:14px 0}label{color:#9aa1aa;"
+               "font-size:14px;display:block;margin-top:10px}input[type=text],input[type=password]{font-size:17px;padding:10px;width:100%;"
+               "box-sizing:border-box;border-radius:8px;border:1px solid #333;background:#0b0d10;color:#eee}button{font-size:17px;"
+               "padding:12px;width:100%;margin-top:14px;border:0;border-radius:8px;background:#e0262e;color:#fff;font-weight:600}"
+               "p{color:#777;font-size:13px}</style></head><body><h2>Sierra yol bilgisayari</h2><div class=k>");
+  h += "Yazilim surumu: " + String(surumNo());
+  h += "<br>Hotspot: " + (wifiSsid[0] ? htmlKacis(wifiSsid) : String("ayarlanmadi"));
+  h += String("<br>Hava durumu: ") + (havaAcik ? "acik" : "kapali");
+  if (havaNet.gecerli && havaNetMs) h += "<br>Son hava: " + String(havaNet.sicaklikC, 1) + " C, " + String((millis() - havaNetMs) / 60000) + " dk once";
+  h += F("</div><form method=post action=/kaydet class=k><label>Telefon hotspot adi</label><input type=text name=ssid maxlength=32 value='");
+  h += htmlKacis(wifiSsid);
+  h += F("'><label>Hotspot sifresi (bos birakirsan eskisi kalir)</label><input type=password name=sifre maxlength=64>"
+         "<label><input type=checkbox name=hava value=1 ");
+  if (havaAcik) h += "checked";
+  h += F("> Internetten hava durumu (yaklasik konum Open-Meteo'ya gider)</label><button>Kaydet</button></form>"
+         "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p></body></html>");
+  web.send(200, "text/html; charset=utf-8", h);
+}
+
+static void webKaydet() {
+  String s = web.arg("ssid"), p = web.arg("sifre");
+  s.trim();
+  strlcpy(wifiSsid, s.c_str(), sizeof wifiSsid);
+  if (p.length()) strlcpy(wifiSifre, p.c_str(), sizeof wifiSifre);
+  havaAcik = web.hasArg("hava");
+  uiPrefs.putString("wifi_ssid", wifiSsid);
+  if (p.length()) uiPrefs.putString("wifi_sifre", wifiSifre);
+  uiPrefs.putUChar("hava", havaAcik ? 1 : 0);
+  havaSonDenemeMs = 0;
+  hotSon = 0;
+  web.sendHeader("Location", "/");
+  web.send(303);
+  Serial.printf("[wifi] hotspot '%s' kaydedildi, hava %s\n", wifiSsid, havaAcik ? "acik" : "kapali");
+}
+
+
+// ---------------- guncelleme modu ----------------
+
+bool guncAcikMi() { return guncAcik; }
+
+void guncellemeModu(bool ac) {
+  if (ac == guncAcik) return;
+  if (ac && havaMesgul) { bipCal(1, 400, 0); return; }   // hava cekiliyor: birkac sn sonra tekrar basilsin
+  guncAcik = ac;
+  if (ac) {
+    char sifre[12];
+    snprintf(sifre, sizeof sifre, "%08lu", (unsigned long)apSifre);
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP(apAd, sifre);
+    ArduinoOTA.setHostname("sierra");
+    ArduinoOTA.onStart(otaBasladi);
+    ArduinoOTA.onProgress(otaIlerledi);
+    ArduinoOTA.onEnd(otaBitti);
+    ArduinoOTA.onError(otaHata);
+    ArduinoOTA.begin();
+    web.on("/", HTTP_GET, webAna);
+    web.on("/kaydet", HTTP_POST, webKaydet);
+    web.begin();
+    guncAcilisMs = millis();
+    Serial.printf("[wifi] guncelleme modu acik: %s, 192.168.4.1\n", apAd);
+  } else {
+    web.stop();
+    ArduinoOTA.end();
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_OFF);
+    Serial.println("[wifi] guncelleme modu kapandi");
+  }
+}
+
+// HAVA kartina uzun basis: siradaki dongude cek
+void havaYenile() { havaSonDenemeMs = 0; }
+
+void havaAcKapa() {
+  havaAcik = !havaAcik;
+  uiPrefs.putUChar("hava", havaAcik ? 1 : 0);
+  havaSonDenemeMs = 0;
+}
+
+
+// ---------------- hava durumu gorevi (cekirdek 0) ----------------
+
+static void havaGorevFn(void *) {
+  for (;;) {
+    if (!havaIstek) { vTaskDelay(pdMS_TO_TICKS(300)); continue; }
+    havaIstek = false;
+    hotSon = 3;
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(wifiSsid, wifiSifre);
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) vTaskDelay(pdMS_TO_TICKS(250));
+    if (WiFi.status() == WL_CONNECTED) {
+      hotSon = 4;
+      char url[256];
+      if (openMeteoUrl(url, sizeof url, havaLat, havaLon)) {
+        WiFiClientSecure istemci;
+        istemci.setInsecure();                    // hava verisi gizli degil; sertifika saklamiyoruz
+        HTTPClient http;
+        http.setTimeout(8000);
+        if (http.begin(istemci, url)) {
+          int kod = http.GET();
+          if (kod == 200) {
+            String g = http.getString();
+            HavaDurumu h;
+            if (openMeteoCoz(g.c_str(), h)) { havaGelen = h; havaHazir = true; }
+          }
+          http.end();
+        }
+      }
+    } else {
+      hotSon = 5;
+    }
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    havaMesgul = false;
+  }
+}
+
+
+// ---------------- BME280 ----------------
+
+static bool bmeOkuReg(uint8_t reg, uint8_t *b, uint8_t n) {
+  Wire.beginTransmission(bmeAdr);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(bmeAdr, n) != n) return false;
+  for (uint8_t i = 0; i < n; i++) b[i] = Wire.read();
+  return true;
+}
+
+static void bmeYazReg(uint8_t reg, uint8_t v) {
+  Wire.beginTransmission(bmeAdr);
+  Wire.write(reg);
+  Wire.write(v);
+  Wire.endTransmission();
+}
+
+static void bmeBaslat() {
+  Wire.begin(8, 9);
+  Wire.setTimeOut(20);
+  static const uint8_t ADR[2] = { 0x76, 0x77 };
+  for (uint8_t a : ADR) {
+    bmeAdr = a;
+    uint8_t id = 0;
+    if (bmeOkuReg(0xD0, &id, 1) && (id == 0x60 || id == 0x58)) { bmeNem = (id == 0x60); break; }
+    bmeAdr = 0;
+  }
+  if (!bmeAdr) { Serial.println("[bme] dis sensor yok"); return; }
+  uint8_t b88[26], be1[7];
+  if (!bmeOkuReg(0x88, b88, 26) || (bmeNem && !bmeOkuReg(0xE1, be1, 7))) { bmeAdr = 0; return; }
+  bme280KalibCoz(b88, bmeNem ? be1 : nullptr, bmeK);
+  if (bmeNem) bmeYazReg(0xF2, 0x01);              // nem x1 (ctrl_meas'tan once)
+  bmeYazReg(0xF5, 0xA0);                          // 1000 ms bekleme, filtre yok
+  bmeYazReg(0xF4, 0x27);                          // sicaklik x1, basinc x1, normal mod
+  bmeVar = true;
+  Serial.printf("[bme] %s bulundu (0x%02X)\n", bmeNem ? "BME280" : "BMP280", bmeAdr);
+}
+
+static void bmeOku(unsigned long now) {
+  if (!bmeVar || now - bmeSonMs < 2000) return;
+  bmeSonMs = now;
+  uint8_t b[8];
+  if (!bmeOkuReg(0xF7, b, bmeNem ? 8 : 6)) { disSicaklik = disBasincHpa = disNem = NAN; return; }
+  int32_t adcP = ((int32_t)b[0] << 12) | ((int32_t)b[1] << 4) | (b[2] >> 4);
+  int32_t adcT = ((int32_t)b[3] << 12) | ((int32_t)b[4] << 4) | (b[5] >> 4);
+  int32_t adcH = bmeNem ? (((int32_t)b[6] << 8) | b[7]) : 0;
+  float t, p, h;
+  bme280Hesapla(bmeK, adcT, adcP, adcH, t, p, h);
+  disSicaklik = t;
+  disBasincHpa = p;
+  disNem = h;
+}
+
+
+// ---------------- baslat / dongu / ekran ----------------
+
+void baglantiBaslat() {
+  apNo = uiPrefs.getUShort("ap_no", 0);
+  apSifre = uiPrefs.getULong("ap_sifre", 0);
+  if (apNo < 1000 || apNo > 9999 || apSifre < 10000000UL || apSifre > 99999999UL) {
+    apNo = 1000 + esp_random() % 9000;
+    apSifre = 10000000UL + esp_random() % 90000000UL;
+    uiPrefs.putUShort("ap_no", apNo);
+    uiPrefs.putULong("ap_sifre", apSifre);
+  }
+  snprintf(apAd, sizeof apAd, "SIERRA-%u", apNo);
+  havaAcik = uiPrefs.getUChar("hava", 0) == 1;
+  if (uiPrefs.isKey("wifi_ssid"))  uiPrefs.getString("wifi_ssid", wifiSsid, sizeof wifiSsid);
+  if (uiPrefs.isKey("wifi_sifre")) uiPrefs.getString("wifi_sifre", wifiSifre, sizeof wifiSifre);
+  WiFi.mode(WIFI_OFF);
+  xTaskCreatePinnedToCore(havaGorevFn, "hava", 12288, nullptr, 1, &havaGorevi, 0);
+  bmeBaslat();
+  Serial.printf("[wifi] hotspot %s, hava %s, surum %lu\n", wifiSsid[0] ? "ayarli" : "yok", havaAcik ? "acik" : "kapali",
+                (unsigned long)surumNo());
+}
+
+void baglantiGuncelle(unsigned long now) {
+  if (guncAcik) {
+    ArduinoOTA.handle();
+    web.handleClient();
+    if (!otaSuruyor && WiFi.softAPgetStationNum() == 0 && now - guncAcilisMs > 20UL * 60000) guncellemeModu(false);
+    if (WiFi.softAPgetStationNum() > 0) guncAcilisMs = now;
+  }
+
+  if (havaHazir) {
+    havaHazir = false;
+    havaNet = havaGelen;
+    havaNetMs = now;
+    Serial.printf("[hava] %.1f C, kod %u, yagis %%%u\n", havaNet.sicaklikC, havaNet.kod, havaNet.yagisIhtimali);
+  }
+
+  if (havaAcik && wifiSsid[0] && !guncAcik && !havaMesgul) {
+    unsigned long aralik = (hotSon == 5) ? 5UL * 60000 : 30UL * 60000;
+    double lat, lon;
+    bool zaman = (havaSonDenemeMs == 0) ? now > 20000 : now - havaSonDenemeMs >= aralik;   // acilistan 20 sn sonra ilki
+    if (zaman && konumBilinen(lat, lon)) {
+      havaLat = lat; havaLon = lon;
+      havaSonDenemeMs = now;
+      havaMesgul = true;
+      havaIstek = true;
+    }
+  }
+
+  bmeOku(now);
+}
+
+// AYARLAR > BAGLANTI ekrani
+void baglantiYaz() {
+  yazD(VP_BAG_GUNC, guncAcik ? 1 : 0);
+  yazD(VP_BAG_KAPAK, guncAcik ? 0 : 1);
+  yazD(VP_BAG_AG_NO, apNo);
+  yaz32D(VP_BAG_SIFRE, apSifre);
+  yazD(VP_BAG_DURUM, !guncAcik ? 1 : otaSuruyor ? 3 : 2);
+  yazD(VP_BAG_YUZDE_KAPAK, otaSuruyor ? 0 : 1);
+  yazD(VP_BAG_YUZDE, otaYuzde);
+  uint8_t hd = !wifiSsid[0] ? 1 : !havaAcik ? 2 : hotSon == 4 ? 4 : hotSon == 5 ? 5 : 3;
+  yazD(VP_BAG_HOTSPOT, hd);
+  yazD(VP_BAG_HAVA, havaAcik ? 1 : 0);
+  bool var = havaNet.gecerli && havaNetMs != 0;
+  yazD(VP_BAG_HAVA_KAPAK, var ? 0 : 1);
+  yazD(VP_BAG_HAVA_DK, var ? (uint16_t)min<unsigned long>((millis() - havaNetMs) / 60000, 999) : 0);
+  yazD(VP_BAG_SENSOR, bmeVar ? 2 : 1);
+  yaz32D(VP_BAG_SURUM, surumNo());
+}

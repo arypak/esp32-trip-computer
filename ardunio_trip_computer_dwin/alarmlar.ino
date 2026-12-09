@@ -207,8 +207,9 @@ void alarmsUpdate(unsigned long now) {
     unsigned long need = (want > r.level) ? ALARMS[i].debounceMs : 1000;
     if (now - r.pendingSince < need) continue;
 
-    // Kotulesince susturma kalkar, yeniden yanip soner
+    // Kotulesince susturma kalkar, yeniden yanip soner (ve bip, ses_gece.ino)
     if (want > r.level || want == BOX_NORMAL) r.acked = false;
+    if (want > r.level) sesAlarm(want);
 
     r.level = want;
 
@@ -257,6 +258,13 @@ uint8_t alarmPageStyle(uint8_t p) {
   }
 
   return flashStyle(lvl, acked);
+}
+
+
+// Susturulmamis kirmizi alarm var mi (ses tekrari icin)
+bool alarmKirmiziSuruyor() {
+  for (uint8_t i = 0; i < AL_COUNT; i++) if (alarmRun[i].level == BOX_ALARM && !alarmRun[i].acked) return true;
+  return false;
 }
 
 

@@ -1,7 +1,15 @@
 #include <Arduino.h>
 #include <SparkEcu.h>
 #include <SparkGps.h>
+#include <SparkPerf.h>
+#include <SparkHesap.h>
 #include <Preferences.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoOTA.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <Wire.h>
 #include "dwin_arayuz.h"
 
 // ============================================================
@@ -28,6 +36,9 @@
 //   sol / sag: onceki / sonraki sayfa; sekme: o sayfa
 //   orta uzun: YAKIT'ta yakit sayacini sifirla, ECU yokken demo ac/kapa
 //   kart uzun (MOTOR, HARITA): o kartin MAX degeri sifirlanir
+//   YOLCULUK: yolculuk kartina uzun = sifirla, rakim kartina uzun = evi kaydet
+//   PERFORMANS: DRAG/TUR secimi, ROLLOUT, CIZGI KOY; G-metreye uzun = en yuksekleri sil,
+//   tabloya uzun = en iyileri / turlari sil
 //
 // Arayuz v2: tema MODERN (simdilik tek); renkler 7 renklik paletten: 8 hazir kombinasyon ya da ozel
 // (gosterge, cubuk, vurgu ayri ayri). Her renk ekranda ayri ikon; ESP32 deger ya da SP ile secer.
@@ -77,8 +88,12 @@ enum UiState : uint8_t { UI_BOOT, UI_WAITING, UI_CONNECTED, UI_NODATA, UI_DASH, 
 #define BOX_WARN    1     // sari: sinira yaklasti
 #define BOX_ALARM   2     // kirmizi: sinir asildi
 
-static const int PAGE_COUNT = 4;
+// Alt sekmeler: MOTOR, HARITA, YAKIT, YOLCULUK, PERFORMANS, DURUM. Ekrandaki resim numaralari farkli
+// (sayfalar sonradan eklendi); PERFORMANS TUR modunda 14.
+static const int PAGE_COUNT = 6;
 static const uint8_t PAGE_STATUS = 4;    // acilis ve durum ekrani
+static const uint8_t SAYFA_RESIM[PAGE_COUNT] = { 0, 1, 2, 12, 13, 3 };
+static const uint8_t P_YOLCULUK = 3, P_PERFORMANS = 4, P_DURUM = 5;
 
 bool usbHostOk = false;
 bool hadData   = false;
@@ -95,6 +110,22 @@ uint8_t rpmMaxIdx = 1;     // devir gostergesi ust siniri: RPM_MAX_DEG[]
 static const uint16_t RPM_MAX_DEG[3] = { 7000, 8000, 9000 };
 bool birimUS = false;      // AYARLAR > EKRAN > BIRIMLER: ekranda US birimleri. Icerde (ECU, alarm, NVS) hep metrik.
 float atmKpa = 101.3f;     // BOOST sifiri: kontak acik, motor dururken olculen MAP (yukseklik, sensor sapmasi)
+unsigned long atmOlcumMs = 0;   // atmKpa en son ne zaman olculdu (barometre)
+
+// Ses ve gece modu (AYARLAR > ALARMLAR / EKRAN), NVS 'sierraui'
+bool    sesAcik    = true;       // kirmizi alarmda ekranin buzzer'i
+uint8_t geceMod    = 0;          // 0 KAPALI, 1 OTOMATIK (gunes batinca)
+uint8_t geceSeviye = 2;          // gece isigi 0..9 = %10..%100
+bool    geceAktif  = false;      // su an gece isigi mi
+
+// PERFORMANS sayfasi TUR modunda mi (resim 14)
+bool perfTurModu = false;
+
+// Dis sensor (BME280, PCB'deki OLED soketi) ve internetten hava durumu (baglanti.ino)
+bool  bmeVar = false;
+float disSicaklik = NAN, disBasincHpa = NAN, disNem = NAN;
+HavaDurumu havaNet = { false, 0, 0, 0, 0, 255, true };
+unsigned long havaNetMs = 0;     // son basarili hava cekimi (millis)
 
 
 // ============================================================
@@ -328,13 +359,15 @@ static void olcumTakip() {
   if (!(demoMode || (core8Found && serialReady && lastGoodFrameMs != 0))) return;
   if (getRPM() == 0) {
     float m = getMAP();
-    if (m > 70.0f && m < 110.0f) atmKpa = m;
+    if (m > 70.0f && m < 110.0f) { atmKpa = m; atmOlcumMs = millis(); }
   }
   for (uint8_t k = 0; k < PIK_N; k++) {
     float v = pikOlcum(k);
     if (!isnan(v) && (isnan(pik[k]) || v > pik[k])) pik[k] = v;
   }
 }
+
+static uint8_t sayfaResmi(uint8_t p) { return (p == P_PERFORMANS && perfTurModu) ? 14 : SAYFA_RESIM[p]; }
 
 static int8_t kartAt(int16_t x, int16_t y) {
   if (x < KART_X0 || x >= KART_X1) return -1;
@@ -347,13 +380,24 @@ static int8_t kartAt(int16_t x, int16_t y) {
 // UST BAR VE SEKMELER (her gosterge sayfasinda ayni VP'ler)
 // ============================================================
 
-static const uint16_t SP_SAAT[4][4] = {
-  { SP_SAAT0_P0, SP_SAAT1_P0, SP_SAAT2_P0, SP_SAAT3_P0 },
-  { SP_SAAT0_P1, SP_SAAT1_P1, SP_SAAT2_P1, SP_SAAT3_P1 },
-  { SP_SAAT0_P2, SP_SAAT1_P2, SP_SAAT2_P2, SP_SAAT3_P2 },
-  { SP_SAAT0_P3, SP_SAAT1_P3, SP_SAAT2_P3, SP_SAAT3_P3 },
-};
-static const uint16_t SP_AKU[4] = { SP_AKU_P0, SP_AKU_P1, SP_AKU_P2, SP_AKU_P3 };
+// Saat ve aku rakamlarinin SP'leri her resimde ayri (resim numarasina gore)
+static uint16_t spSaat(uint8_t resim, uint8_t k) {
+  static const uint16_t T[7][4] = {
+    { SP_SAAT0_P0, SP_SAAT1_P0, SP_SAAT2_P0, SP_SAAT3_P0 },
+    { SP_SAAT0_P1, SP_SAAT1_P1, SP_SAAT2_P1, SP_SAAT3_P1 },
+    { SP_SAAT0_P2, SP_SAAT1_P2, SP_SAAT2_P2, SP_SAAT3_P2 },
+    { SP_SAAT0_P3, SP_SAAT1_P3, SP_SAAT2_P3, SP_SAAT3_P3 },
+    { SP_SAAT0_P12, SP_SAAT1_P12, SP_SAAT2_P12, SP_SAAT3_P12 },
+    { SP_SAAT0_P13, SP_SAAT1_P13, SP_SAAT2_P13, SP_SAAT3_P13 },
+    { SP_SAAT0_P14, SP_SAAT1_P14, SP_SAAT2_P14, SP_SAAT3_P14 },
+  };
+  uint8_t i = resim <= 3 ? resim : resim - 8;
+  return T[i][k];
+}
+static uint16_t spAku(uint8_t resim) {
+  static const uint16_t T[7] = { SP_AKU_P0, SP_AKU_P1, SP_AKU_P2, SP_AKU_P3, SP_AKU_P12, SP_AKU_P13, SP_AKU_P14 };
+  return T[resim <= 3 ? resim : resim - 8];
+}
 
 // GPS: Turkiye saati ve yaninda uydu sayisi (konum varsa yesil, sadece saat sari). Saat yokken ortada
 // "UYDU ARANIYOR n"; modul sessizse "GPS YOK".
@@ -369,7 +413,7 @@ static void ustBarGps() {
   else if (gpsLocalTime(h, m)) {
     bool fix = gpsHasFix();
     const DwinDigits &d = fix ? DIG_TOP_WHITE : DIG_TOP_DIM;
-    for (uint8_t k = 0; k < 4; k++) ikonAraligi(SP_SAAT[page][k], d.icon0, d.icon0 + 9);
+    for (uint8_t k = 0; k < 4; k++) ikonAraligi(spSaat(sayfaResmi(page), k), d.icon0, d.icon0 + 9);
     uint16_t w[5] = {(uint16_t)(h / 10), (uint16_t)(h % 10), (uint16_t)(m / 10), (uint16_t)(m % 10), 1};
     yazD(VP_GPS, 0);
     yazBlokD(VP_SAAT0, w, 5);
@@ -389,7 +433,7 @@ static void ustBarAku() {
   uint8_t st = alarmBoxStyle(AL_BAT);
   const DwinDigits &normal = (v < 11.5f || v > 15.2f) ? DIG_BAT_DANGER : (v < 12.2f) ? DIG_BAT_WARN : DIG_BAT_OK;
   yazD(VP_AKUBOX, st);
-  rakamTakimi(SP_AKU[page], st == BOX_WARN ? DIG_BAT_ONWARN : st == BOX_ALARM ? DIG_BAT_ONDANGER : normal);
+  rakamTakimi(spAku(sayfaResmi(page)), st == BOX_WARN ? DIG_BAT_ONWARN : st == BOX_ALARM ? DIG_BAT_ONDANGER : normal);
   yazD(VP_AKU, (uint16_t)constrain(lroundf(v * 10), 0, 999));
 }
 
@@ -400,9 +444,9 @@ static void ustBarVeSekmeler(unsigned long now) {
   yazD(VP_TEMA_SEKME, renkVurgu());
 
   // Kutusu baska sayfadaki alarm o sayfanin sekmesini yakip sondurur
-  uint16_t sekme[4];
+  uint16_t sekme[PAGE_COUNT];
   for (uint8_t p = 0; p < PAGE_COUNT; p++) sekme[p] = (p == page) ? BOX_NORMAL : alarmPageStyle(p);
-  yazBlokD(VP_SEKME_ALARM0, sekme, 4);
+  yazBlokD(VP_SEKME_ALARM0, sekme, PAGE_COUNT);
 }
 
 
@@ -637,12 +681,14 @@ static void dashboardGuncelle(unsigned long now) {
   if      (page == 0) motorGuncelle();
   else if (page == 1) haritaGuncelle();
   else if (page == 2) yakitGuncelle();
+  else if (page == P_YOLCULUK) yolculukGuncelle();
+  else if (page == P_PERFORMANS) perfGuncelle();
   else if (now - lastStatusMs >= 250) { lastStatusMs = now; durumGuncelle(); }
 }
 
 void changePage(uint8_t p) {
   page = p;
-  sayfaYap(p);
+  sayfaYap(sayfaResmi(p));
   smoothReset();
   fuelModeShown = -1;
   lastDisplayMs = 0;
@@ -768,8 +814,9 @@ void toggleDemo() {
 // EKRAN ISIGI (DWIN 0x0082) VE GORUNUM AYARLARI (NVS 'sierraui')
 // ============================================================
 
+// Etkin seviye: gece modunda gunes batinca gece isigi
 void backlightApply() {
-  uint16_t pct = (blSeviye + 1) * 10;
+  uint16_t pct = ((geceAktif ? geceSeviye : blSeviye) + 1) * 10;
   uint16_t v = (pct << 8) | pct;     // calisma / bekleme parlakligi
   dwYaz(0x0082, &v, 1);
 }
@@ -793,6 +840,9 @@ void backlightBegin() {
   }
   for (uint8_t k = 0; k < 3; k++) if (ozelRenk[k] >= PALET_N) ozelRenk[k] = 0;
   birimUS = uiPrefs.getUChar("birim", 0) == 1;
+  sesAcik    = uiPrefs.getUChar("ses", 1) == 1;
+  geceMod    = uiPrefs.getUChar("gece", 0) == 1 ? 1 : 0;
+  geceSeviye = min<uint8_t>(uiPrefs.getUChar("gece_bl", 2), 9);
   backlightApply();
   Serial.printf("[ayar] isik %%%u, renk %u, devir ust %u, birim %s\n", (blSeviye + 1) * 10, renkSecim, RPM_MAX_DEG[rpmMaxIdx],
                 birimUS ? "US" : "METRIK");
@@ -804,10 +854,13 @@ void backlightSet(uint8_t s, bool kaydet) {
   if (kaydet) uiPrefs.putUChar("bl10", blSeviye);
 }
 
-// Ust bara kisa dokunus: %100 -> 60 -> 30 -> 10 -> 100
+// Ust bara kisa dokunus: %100 -> 60 -> 30 -> 10 -> 100 (gece isigi yaniyorsa o degisir)
 void backlightNext() {
-  backlightSet(blSeviye > 5 ? 5 : blSeviye > 2 ? 2 : blSeviye > 0 ? 0 : 9, true);
-  Serial.printf("[isik] %%%u\n", (blSeviye + 1) * 10);
+  uint8_t &s = geceAktif ? geceSeviye : blSeviye;
+  s = s > 5 ? 5 : s > 2 ? 2 : s > 0 ? 0 : 9;
+  backlightApply();
+  uiPrefs.putUChar(geceAktif ? "gece_bl" : "bl10", s);
+  Serial.printf("[isik] %s %%%u\n", geceAktif ? "gece" : "gunduz", (s + 1) * 10);
 }
 
 // ============================================================
@@ -863,6 +916,12 @@ void handleTouch(unsigned long now) {
         touchLongDone = true;
         pikSifirla(page * 3 + kartAt(touchX, touchY));   // karta uzun basis: MAX sifirlanir
       }
+      else if (uiState == UI_DASH && page == P_YOLCULUK && yolUzunBasis(touchX, touchY)) {
+        touchLongDone = true;
+      }
+      else if (uiState == UI_DASH && page == P_PERFORMANS && perfUzunBasis(touchX, touchY)) {
+        touchLongDone = true;
+      }
       else if (touchY < TAB_Y && touchX >= MID_X0 && touchX <= MID_X1) {
         touchLongDone = true;
         // YAKIT sayfasinda uzun basis: depo dolunca yakit sayacini sifirlar
@@ -882,8 +941,11 @@ void handleTouch(unsigned long now) {
     else if (touchY < TOP_TOUCH_H) {
       if (!(uiState == UI_DASH && alarmAcknowledge())) backlightNext();
     }
+    else if (uiState == UI_DASH && page == P_PERFORMANS && perfDokunma(touchX, touchY)) {
+      // DRAG/TUR, ROLLOUT, CIZGI KOY
+    }
     else if (uiState == UI_DASH) {
-      if (touchY >= TAB_Y)        changePage(constrain(touchX / 200, 0, PAGE_COUNT - 1));
+      if (touchY >= TAB_Y)        changePage(constrain(touchX * PAGE_COUNT / 800, 0, PAGE_COUNT - 1));
       else if (touchX < MID_X0)   changePage((page + PAGE_COUNT - 1) % PAGE_COUNT);
       else if (touchX > MID_X1)   changePage((page + 1) % PAGE_COUNT);
     }
@@ -914,6 +976,12 @@ void enterUiState(UiState next) {
   uiState = next;
 }
 
+// Her GPS cozumu (5 / 10 Hz)
+void gpsOrnekGeldi(const GpsOrnek &o) {
+  perfOrnek(o);
+  yolOrnek(o);
+}
+
 void onEcuConnected() {
   hadData = false;
   pikSifirla(-1);
@@ -936,6 +1004,10 @@ void setup() {
 
   backlightBegin();   // NVS 'sierraui' acilir
   alarmsBegin();      // ayni alanda alarm sinirlari (TFT ile ortak)
+  perfBaslat();       // en iyi dereceler, rollout, tur cizgisi
+  yolBaslat();        // yolculuk, ev, son konum, barometre gecmisi
+  baglantiBaslat();   // WiFi kapali baslar; BME280 aranir
+  gpsOrnekBagla(gpsOrnekGeldi);
 
   setStatusLed(LED_BOOT);
   gpsBegin(18, 17);   // UART1; NAV-PVT gelmezse gpsPoll ayari tekrarlar
@@ -976,6 +1048,11 @@ void loop() {
   gpsPoll();
   alarmsUpdate(now);
   olcumTakip();
+  sesGuncelle(now);
+  geceGuncelle(now);
+  perfGpsModu(now);
+  baglantiGuncelle(now);
+  yolKaydet(now);
   handleTouch(now);
 
   UiState wanted = wantedUiState();
@@ -986,7 +1063,7 @@ void loop() {
   static unsigned long sonSayfaSor = 0;
   if (now - sonSayfaSor >= 2000) {
     sonSayfaSor = now;
-    int16_t bekl = (uiState == UI_DASH) ? page : (uiState == UI_SETTINGS) ? settingsPage() : PAGE_STATUS;
+    int16_t bekl = (uiState == UI_DASH) ? sayfaResmi(page) : (uiState == UI_SETTINGS) ? settingsPage() : PAGE_STATUS;
     if (ekranSayfasi >= 0 && ekranSayfasi != bekl) {
       Serial.printf("[ekran] sayfa %d bekleniyordu, %d gorunuyor: duzeltiliyor\n", bekl, ekranSayfasi);
       sayfaYap(bekl);

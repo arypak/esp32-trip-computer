@@ -36,9 +36,9 @@ def text_w(s, d):
     return sum(d['w'][10] if ch == '-' else d['w'][11] if ch == '.' else d['w'][int(ch)] for ch in s)
 
 
-def render(page, vals, centered=(), sets=None, ranges=None, xover=None, hane=None):
+def render(page, vals, centered=(), sets=None, ranges=None, xover=None, hane=None, konum=None):
     """hane: {vp: (tam, ondalik)} ESP32'nin SP+5 ile degistirdigi hane sayisi"""
-    sets, ranges, xover, hane = sets or {}, ranges or {}, xover or {}, hane or {}
+    sets, ranges, xover, hane, konum = sets or {}, ranges or {}, xover or {}, hane or {}, konum or {}
     img = Image.open('%s/32/%d.png' % (B, page)).convert('RGB')
     ctls = next(p['controls'] for p in k['pages'] if p['page'] == page)
     for c in ctls:
@@ -47,7 +47,7 @@ def render(page, vals, centered=(), sets=None, ranges=None, xover=None, hane=Non
             imin = ranges.get(c['vp'], c['iconmin'])
             if c['vmin'] <= v <= c['vmax']:
                 ic = icon(c['lib'], imin + v - c['vmin'])
-                pos = (xover.get(c['vp'], c['x']), c['y'])
+                pos = konum.get(c['vp'], (xover.get(c['vp'], c['x']), c['y']))
                 if c['mode'] == 0:   # seffaf: esigin ustu cizilir
                     m = ic.convert('L').point(lambda p: 255 if p > 10 else 0)
                     img.paste(ic, pos, m)
@@ -180,6 +180,53 @@ for i, d in enumerate([1, 4, 3, 5, 2, 7]):
 out.append(('ayar_gps', render(11, v)))
 v.update({VP['gps_birim_m']: 1, VP['gps_birim_hiz']: 1, VP['gps_dogruluk']: 79, VP['gps_hiz']: 48})
 out.append(('ayar_gps_us', render(11, v)))
+
+# ---- yeni sayfalar (2026-12-09) ----
+import math
+def ch(vg=0):
+    return chrome(vg)
+PC = (DEF['PUSULA_CX'], DEF['PUSULA_CY'], DEF['PUSULA_R'])
+def halka(derece, r=None):
+    r = r or PC[2]; a = math.radians(derece)
+    return (int(round(PC[0] + r * math.sin(a))) - 16, int(round(PC[1] - r * math.cos(a))) - 16)
+v = ch()
+v.update({VP['yon_harf']: 2, VP['yon_derece']: 45, VP['yon_isaret']: 4, VP['ev_isaret']: 1,
+          VP['yol_kart0_deger']: 1234, VP['yol_sure_saat']: 1, VP['yol_sure_dk0']: 2, VP['yol_sure_dk1']: 3, VP['yol_ort']: 64, VP['yol_maks']: 142,
+          VP['yol_kart1_deger']: 850, VP['yol_kart1_pik']: 1450, VP['ev_mesafe']: 124,
+          VP['yol_kart2_etiket']: 1, VP['yol_kart2_deger']: 7, VP['hava_ikon']: 2, VP['hava_kaynak']: 2, VP['hava_yagis']: 40, VP['basinc']: 1013,
+          VP['basinc_egilim']: 3})
+for j, d in enumerate([0, 7, 1, 2]): v[VP['gunes_dogus%d' % j]] = d
+for j, d in enumerate([1, 6, 4, 1]): v[VP['gunes_batis%d' % j]] = d
+out.append(('yolculuk', render(12, v, konum={VP['yon_isaret']: halka(45), VP['ev_isaret']: halka(200)})))
+v = ch(); v[VP['yol_kart2_etiket']] = 0; v[VP['yol_kart2_kapak']] = 1; v[VP['yol_kart2_deger']] = 2; v[VP['hava_ikon']] = 9
+v[VP['ev_ipucu']] = 1; v[VP['yon_harf']] = 9; v[VP['yon_isaret']] = 99; v[VP['yol_kart1_tire']] = 1; v[VP['hava_yagis_tire']] = 1; v[VP['basinc_tire']] = 1; v[VP['yon_kapak']] = 1; v[VP['gunes_tire']] = 1
+out.append(('yolculuk_buz', render(12, v)))
+GC = (DEF['GMETRE_CX'], DEF['GMETRE_CY'], DEF['GMETRE_R'], DEF['GMETRE_MAX_G100'] / 100)
+def gnokta(ileri, yanal):
+    s = GC[2] / GC[3]
+    return (int(round(GC[0] + yanal * s)) - 16, int(round(GC[1] - ileri * s)) - 16)
+v = ch()
+v.update({VP['g_max_ivme']: 42, VP['g_max_fren']: 95, VP['g_max_sol']: 81, VP['g_max_sag']: 78, VP['g_anlik']: 35, VP['g_nokta']: 0,
+          VP['drag_durum']: 5, VP['perf_hz']: 10, VP['drag_sure']: 486, VP['drag_hiz']: 112, VP['drag_rollout']: 1})
+son = [486, 912, 856, 1452, 386]; eniyi = [471, None, 842, None, 372]
+for i in range(5):
+    v[VP['drag_son%d' % i]] = son[i]
+    if eniyi[i] is None: v[VP['drag_eniyi_tire%d' % i]] = 1
+    else: v[VP['drag_eniyi%d' % i]] = eniyi[i]
+v[VP['drag_cikis2']] = 121; v[VP['drag_cikis3']] = 168
+out.append(('performans_drag', render(13, v, konum={VP['g_nokta']: gnokta(0.32, 0.18)},
+                                      hane={VP['drag_son4']: (3, 1), VP['drag_eniyi4']: (3, 1)})))
+v = ch()
+v.update({VP['g_max_ivme']: 38, VP['g_max_fren']: 102, VP['g_max_sol']: 94, VP['g_max_sag']: 91, VP['g_anlik']: 88, VP['g_nokta']: 0,
+          VP['tur_durum']: 5, VP['perf_hz']: 10, VP['tur_anlik_dk']: 1, VP['tur_anlik_on']: 2, VP['tur_anlik_sn']: 345, VP['tur_sayi']: 3,
+          VP['tur_zaman0_dk']: 1, VP['tur_zaman0_on']: 2, VP['tur_zaman0_sn']: 412, VP['tur_zaman1_dk']: 1, VP['tur_zaman1_on']: 2,
+          VP['tur_zaman1_sn']: 388, VP['tur_fark']: 24})
+out.append(('performans_tur', render(14, v, konum={VP['g_nokta']: gnokta(-0.2, -0.85)})))
+v = {VP['bag_gunc']: 1, VP['bag_ag_no']: 4821, VP['bag_sifre']: 73920451, VP['bag_durum']: 2, VP['bag_yuzde_kapak']: 1, VP['bag_hotspot']: 4,
+     VP['bag_hava']: 1, VP['bag_hava_dk']: 12, VP['bag_sensor']: 1, VP['bag_surum']: 261209}
+out.append(('ayar_baglanti', render(15, v)))
+out.append(('ayar_ekran2', render(7, {VP['ayar_parlaklik']: 8, VP['ayar_parlaklik_yuzde']: 80, VP['ayar_gece']: 1, VP['ayar_gece_parlaklik']: 3,
+                                      VP['ayar_gece_yuzde']: 30, VP['ayar_birim']: 0})))
 
 for n, im in out:
     im.save('%s/%s.png' % (O, n))

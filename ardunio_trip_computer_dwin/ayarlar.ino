@@ -5,10 +5,13 @@
 //  acar; durum ekranindaki cark da. Solda bolumler:
 //    GORUNUM   tema (simdilik tek: MODERN), renk: 8 hazir kombinasyon ya da OZEL
 //              (OZEL RENK sayfasinda gosterge, cubuk, vurgu 7 renklik paletten)
-//    EKRAN     ekran isigi (10 kademe), birimler (METRIK / US)
+//    EKRAN     gunduz / gece isigi (10 kademe), gece modu (KAPALI / OTOMATIK),
+//              birimler (METRIK / US). Gece isigi ayarlanirken ekran onu gosterir.
 //    GOSTERGE  devir gostergesi ust siniri (7000/8000/9000), kirmizi bolge
 //    ALARMLAR  liste (anahtar = ac/kapa, satir = duzenle) ve duzenleme sayfasi
 //    GPS       modul durumu
+//    BAGLANTI  kablosuz guncelleme, hotspot, hava durumu, dis sensor (baglanti.ino)
+//  ALARMLAR'in altinda SESLI UYARI (ac / kapa, DENE).
 //  Kirmizi bolge DEVIR alarminin ust siniriyla ayni deger: vites isigi ondan
 //  2000 rpm once yanar. Alarm sinirlari metrik saklanir (TFT ile ortak NVS);
 //  listede ve duzenlemede secili birimle gosterilir, MAP sinirlari BOOST olarak.
@@ -22,12 +25,13 @@
 // ════════════════════════════════════════════════════════════════
 
 static const uint8_t SAYFA_GORUNUM = 5, SAYFA_OZEL = 6, SAYFA_EKRAN = 7, SAYFA_GOSTERGE = 8, SAYFA_ALARMLAR = 9,
-                     SAYFA_DUZENLE = 10, SAYFA_GPS = 11;
+                     SAYFA_DUZENLE = 10, SAYFA_GPS = 11, SAYFA_BAGLANTI = 15;
 
 static bool          setOpen    = false;
 static uint8_t       setPage    = SAYFA_GORUNUM;
 static uint8_t       editIdx    = 0;
-static int8_t        holdBtn    = -1;      // basili +/-: 0 alt-, 1 alt+, 2 ust-, 3 ust+, 4 kirmizi-, 5 kirmizi+, 6 isik-, 7 isik+
+static int8_t        holdBtn    = -1;      // basili +/-: 0 alt-, 1 alt+, 2 ust-, 3 ust+, 4 kirmizi-, 5 kirmizi+, 6 isik-, 7 isik+,
+                                               // 8 gece isigi-, 9 gece isigi+
 static unsigned long holdNextMs = 0;
 static unsigned long setLastMs  = 0;
 
@@ -218,6 +222,16 @@ static void ekranYaz() {
   yazD(VP_AYAR_PARLAKLIK, blSeviye + 1);
   yazD(VP_AYAR_PARLAKLIK_YUZDE, (blSeviye + 1) * 10);
   yazD(VP_AYAR_BIRIM, birimUS ? 1 : 0);
+  yazD(VP_AYAR_GECE, geceMod);
+  yazD(VP_AYAR_GECE_PARLAKLIK, geceSeviye + 1);
+  yazD(VP_AYAR_GECE_YUZDE, (geceSeviye + 1) * 10);
+}
+
+// Ayarlarken o seviyeyi goster (gece isigini gunduz de gorebilmek icin); birakinca etkin seviyeye doner
+static void isikOnizle(uint8_t s) {
+  uint16_t pct = (s + 1) * 10;
+  uint16_t v = (pct << 8) | pct;
+  dwYaz(0x0082, &v, 1);
 }
 
 static void gostergeYaz() {
@@ -251,6 +265,7 @@ static void alarmListeYaz() {
   }
   uint16_t b = birimUS ? 1 : 0;    // birimi degisen satirlar: CLT, IAT, MAP, HIZ
   yazD(VP_LISTE_BIRIM1, b); yazD(VP_LISTE_BIRIM2, b); yazD(VP_LISTE_BIRIM3, b); yazD(VP_LISTE_BIRIM6, b);
+  yazD(VP_SES_ANAHTAR, sesAcik ? 1 : 0);
 }
 
 static void duzenleYaz() {
@@ -371,6 +386,7 @@ void settingsUpdate(unsigned long now) {
     case SAYFA_ALARMLAR: alarmListeYaz(); break;
     case SAYFA_DUZENLE:  duzenleYaz();    break;
     case SAYFA_GPS:      gpsYaz();        break;
+    case SAYFA_BAGLANTI: baglantiYaz();   break;
   }
 }
 
@@ -399,6 +415,10 @@ static int8_t stepButtonAt(int16_t x, int16_t y) {
       if (x >= 220 && x < 292) return 6;
       if (x >= 716 && x < 788) return 7;
     }
+    if (y >= EKRAN_GBL_Y0 - 8 && y < EKRAN_GBL_Y0 + 56) {
+      if (x >= 220 && x < 292) return 8;
+      if (x >= 716 && x < 788) return 9;
+    }
   }
   return -1;
 }
@@ -406,14 +426,20 @@ static int8_t stepButtonAt(int16_t x, int16_t y) {
 static void stepButton(int8_t b) {
   if (b <= 3)      editorStep(b);
   else if (b <= 5) kirmiziAdim(b == 5 ? 1 : -1);
-  else             backlightSet(b == 7 ? min<uint8_t>(blSeviye + 1, 9) : (blSeviye > 0 ? blSeviye - 1 : 0), false);
+  else if (b <= 7) { blSeviye = b == 7 ? min<uint8_t>(blSeviye + 1, 9) : (blSeviye > 0 ? blSeviye - 1 : 0); isikOnizle(blSeviye); }
+  else             { geceSeviye = b == 9 ? min<uint8_t>(geceSeviye + 1, 9) : (geceSeviye > 0 ? geceSeviye - 1 : 0); isikOnizle(geceSeviye); }
   setLastMs = 0;                       // degeri hemen yaz
 }
 
 // Parlaklik cubuguna dokunma / surukleme: dokunulan kademe
 static void parlaklikX(int16_t x) {
-  int k = (x - 300) * 10 / 408;
-  backlightSet((uint8_t)constrain(k, 0, 9), false);
+  blSeviye = (uint8_t)constrain((x - 300) * 10 / 408, 0, 9);
+  isikOnizle(blSeviye);
+  setLastMs = 0;
+}
+static void geceParlaklikX(int16_t x) {
+  geceSeviye = (uint8_t)constrain((x - 300) * 10 / 408, 0, 9);
+  isikOnizle(geceSeviye);
   setLastMs = 0;
 }
 
@@ -426,16 +452,22 @@ void settingsTouchDown(int16_t x, int16_t y, unsigned long now) {
     return;
   }
   if (setPage == SAYFA_EKRAN && y >= 98 && y < 152 && x >= 296 && x < 712) parlaklikX(x);
+  if (setPage == SAYFA_EKRAN && y >= EKRAN_GBL_Y0 - 2 && y < EKRAN_GBL_Y0 + 50 && x >= 296 && x < 712) geceParlaklikX(x);
 }
 
 void settingsTouchMove(int16_t x, int16_t y, unsigned long now) {
   if (setPage == SAYFA_EKRAN && holdBtn < 0 && y >= 84 && y < 168 && x >= 296 && x < 712) parlaklikX(x);
+  if (setPage == SAYFA_EKRAN && holdBtn < 0 && y >= EKRAN_GBL_Y0 - 14 && y < EKRAN_GBL_Y0 + 62 && x >= 296 && x < 712) geceParlaklikX(x);
 }
 
 void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
   bool wasHold = holdBtn >= 0;
   holdBtn = -1;
-  if (setPage == SAYFA_EKRAN) uiPrefs.putUChar("bl10", blSeviye);
+  if (setPage == SAYFA_EKRAN) {
+    uiPrefs.putUChar("bl10", blSeviye);
+    uiPrefs.putUChar("gece_bl", geceSeviye);
+    backlightApply();                  // onizlemeden etkin seviyeye don
+  }
   if (wasHold) return;
 
   // Geri: duzenlemeden listeye, ozel renkten gorunume, yoksa ayarlardan cikis
@@ -449,7 +481,7 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
   // Soldaki bolumler
   if (x < 212 && y >= AYAR_SB_Y0) {
     int k = (y - AYAR_SB_Y0) / AYAR_SB_ADIM;
-    static const uint8_t hedef[AYAR_SB_N] = { SAYFA_GORUNUM, SAYFA_EKRAN, SAYFA_GOSTERGE, SAYFA_ALARMLAR, SAYFA_GPS };
+    static const uint8_t hedef[AYAR_SB_N] = { SAYFA_GORUNUM, SAYFA_EKRAN, SAYFA_GOSTERGE, SAYFA_ALARMLAR, SAYFA_GPS, SAYFA_BAGLANTI };
     if (k >= 0 && k < AYAR_SB_N && (y - AYAR_SB_Y0) % AYAR_SB_ADIM < 52) settingsGo(hedef[k]);
     return;
   }
@@ -486,9 +518,29 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
     case SAYFA_EKRAN:
       if (y >= EKRAN_BIRIM_Y0 && y < EKRAN_BIRIM_Y0 + 64 && x >= EKRAN_BIRIM_X0 && x < EKRAN_BIRIM_X0 + 2 * EKRAN_BIRIM_DX)
         birimSec((uint8_t)((x - EKRAN_BIRIM_X0) / EKRAN_BIRIM_DX));
+      else if (y >= EKRAN_GECE_Y0 && y < EKRAN_GECE_Y0 + EKRAN_GECE_H && x >= EKRAN_BIRIM_X0 && x < EKRAN_BIRIM_X0 + 2 * EKRAN_BIRIM_DX) {
+        uint8_t k = (x - EKRAN_BIRIM_X0) / EKRAN_BIRIM_DX;
+        if (k != geceMod) {
+          geceMod = k;
+          uiPrefs.putUChar("gece", k);
+          if (k == 0 && geceAktif) { geceAktif = false; backlightApply(); }
+          geceGuncelle(0);             // OTOMATIK: hemen hesapla
+          Serial.printf("[ayar] gece modu %s\n", k ? "OTOMATIK" : "KAPALI");
+        }
+      }
+      break;
+
+    case SAYFA_BAGLANTI:
+      if (x >= 696 && y >= BAG_GUNC_Y && y < BAG_GUNC_Y + BAG_SATIR_H) guncellemeModu(!guncAcikMi());
+      else if (x >= 696 && y >= BAG_HAVA_Y && y < BAG_HAVA_Y + BAG_SATIR_H) havaAcKapa();
       break;
 
     case SAYFA_ALARMLAR: {
+      if (y >= SES_SATIR_Y && y < SES_SATIR_Y + 44) {          // SESLI UYARI: DENE / ac-kapa
+        if (x >= 588 && x < 684) bipDene();
+        else if (x >= 696) { sesAcik = !sesAcik; uiPrefs.putUChar("ses", sesAcik ? 1 : 0); }
+        break;
+      }
       if (y < ALARM_SATIR_Y0 || x < 228) break;
       int r = (y - ALARM_SATIR_Y0) / ALARM_SATIR_ADIM;
       if (r >= AL_COUNT || (y - ALARM_SATIR_Y0) % ALARM_SATIR_ADIM >= 46) break;

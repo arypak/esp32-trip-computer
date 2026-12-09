@@ -7,7 +7,8 @@
 #define GPS_PORT Serial1
 
 static const uint32_t      GPS_BAUD     = 115200;
-static const uint16_t      GPS_RATE_MS  = 200;     // 5 Hz
+static const uint16_t      GPS_RATE_MS  = 200;     // 5 Hz (GPS + GLONASS)
+static const uint16_t      GPS_HIZLI_MS = 100;     // 10 Hz (yalniz GPS)
 static const uint8_t       GPS_DYN_AUTO = 4;       // CFG-NAV5: automotive
 static const unsigned long PVT_ALIVE_MS = 3000;
 static const unsigned long PVT_FIX_MS   = 1500;    // daha eski cozum = fix yok
@@ -34,6 +35,11 @@ static bool          wasAlive     = false;
 static bool          everAlive    = false;
 static uint32_t      lastItow     = 0;
 static bool          haveItow     = false;
+static bool          hizliMod     = false;
+static float         olcumAraMs   = 0;             // cozumler arasi, yumusatilmis
+static GpsOrnekCb    ornekCb      = nullptr;
+static GpsOrnek      sonOrnek;
+static bool          ornekVar     = false;
 
 
 // Hiz degistirmeden once gonderim bitmeli
@@ -70,7 +76,9 @@ static void configureRest() {
 
   uint8_t buf[48];
 
-  sendUbx(buf, ubxCfgRate(GPS_RATE_MS, buf));
+  uint8_t gbuf[72];
+  if (hizliMod) sendUbx(gbuf, ubxCfgGnss(false, gbuf));   // fabrika ayari GPS + GLONASS; sadece hizlida gonder
+  sendUbx(buf, ubxCfgRate(hizliMod ? GPS_HIZLI_MS : GPS_RATE_MS, buf));
   sendUbx(buf, ubxCfgNav5(GPS_DYN_AUTO, buf));
   sendUbx(buf, ubxCfgMsg(0x01, 0x07, 1, buf));    // NAV-PVT her cozumde
 
@@ -101,9 +109,39 @@ static void onPvt() {
     }
   }
 
+  // Gercek olcum hizi (performans sayfasindaki "10 Hz" isareti)
+  if (haveItow) {
+    uint32_t ara = pvt.iTOW - lastItow;
+    if (ara > 0 && ara <= 1000) olcumAraMs = olcumAraMs > 0 ? olcumAraMs * 0.8f + ara * 0.2f : ara;
+  }
+
   lastItow  = pvt.iTOW;
   haveItow  = true;
   lastPvtMs = now;
+
+  GpsOrnek &o = sonOrnek;
+  o.iTOW         = pvt.iTOW;
+  o.fix          = fixGood();
+  o.numSV        = pvt.numSV;
+  o.hizMs        = pvt.gSpeed / 1000.0f;
+  o.velN         = pvt.velN / 1000.0f;
+  o.velE         = pvt.velE / 1000.0f;
+  o.sAccMs       = pvt.sAcc / 1000.0f;
+  o.enlem        = pvt.lat * 1e-7;
+  o.boylam       = pvt.lon * 1e-7;
+  o.yonDerece    = pvt.headMot * 1e-5f;
+  o.rakimM       = pvt.hMSL / 1000.0f;
+  o.hAccM        = pvt.hAcc / 1000.0f;
+  o.vAccM        = pvt.vAcc / 1000.0f;
+  o.zamanGecerli = pvt.dateValid && pvt.timeValid;
+  o.yil          = pvt.year;
+  o.ay           = pvt.month;
+  o.gun          = pvt.day;
+  o.saat         = pvt.hour;
+  o.dakika       = pvt.minute;
+  o.saniye       = pvt.second;
+  ornekVar       = true;
+  if (ornekCb) ornekCb(o);
 
   if (now - lastLogMs >= 2000) {
     lastLogMs = now;
@@ -189,6 +227,30 @@ bool gpsLocalTime(uint8_t &hour, uint8_t &minute) {
 
   return true;
 }
+
+
+void gpsOrnekBagla(GpsOrnekCb cb) { ornekCb = cb; }
+
+bool gpsSonOrnek(GpsOrnek &o) {
+  if (!ornekVar) return false;
+  o = sonOrnek;
+  return true;
+}
+
+// Mod degisince modul GNSS'i yeniden baslatir (konum birkac saniye gidebilir)
+void gpsHizliMod(bool hizli) {
+  if (hizli == hizliMod) return;
+  hizliMod = hizli;
+  uint8_t gbuf[72], buf[16];
+  sendUbx(gbuf, ubxCfgGnss(!hizli, gbuf));
+  sendUbx(buf, ubxCfgRate(hizli ? GPS_HIZLI_MS : GPS_RATE_MS, buf));
+  olcumAraMs = 0;
+  Serial.printf("[gps] %s\n", hizli ? "hizli mod: yalniz GPS, 10 Hz" : "normal mod: GPS + GLONASS, 5 Hz");
+}
+
+bool gpsHizliModda() { return hizliMod; }
+
+float gpsOlcumHz() { return (gpsAlive() && olcumAraMs > 0) ? 1000.0f / olcumAraMs : 0; }
 
 
 void gpsGetInfo(GpsInfo &g) {

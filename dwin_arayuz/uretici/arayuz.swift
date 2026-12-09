@@ -292,7 +292,11 @@ func bar(_ page: Int, _ vpName: String, _ vpA: Int, x: Int, y: Int, w: Int, h: I
 
 // ================================================================ yerlesim
 
-let PAGES = ["MOTOR", "HARİTA", "YAKIT", "DURUM"]
+// Alt sekmeler (mantiksal sayfa sirasi) ve ekrandaki resim numaralari. PERFORMANS iki resim: 13 DRAG, 14 TUR.
+let PAGES = ["MOTOR", "HARİTA", "YAKIT", "YOLCULUK", "PERFORMANS", "DURUM"]
+let TAB_N = PAGES.count
+func tabCX(_ i: Int) -> F { (F(i) + 0.5) * F(W) / F(TAB_N) }
+func tabX(_ i: Int) -> Int { Int(tabCX(i).rounded()) - 64 }       // sekme ikonu 128 px
 let TOP_SEP: F = 52, TAB_SEP: F = 412, TAB_Y = 416
 let GCX: F = 226, GCY: F = 246, RIN: F = 136, ROUT: F = 158, SEG_N = 60
 let ARC_N = SEG_N + 1
@@ -415,7 +419,64 @@ let gPin: Glyph = { c, x, y, h in
   m.addCurve(to: CGPoint(x: x + 12, y: y + 22), control1: CGPoint(x: x + 20, y: y + 13), control2: CGPoint(x: x + 16, y: y + 17))
   stroke(c, m, h, 1.6); stroke(c, circ(x + 12, y + 9, 3), h, 1.6)
 }
-let TAB_GLYPH: [Glyph] = [gGauge, gMap, gFuel, gPulse]
+let gCompass: Glyph = { c, x, y, h in
+  stroke(c, circ(x + 12, y + 12, 10), h, 1.6)
+  let m = CGMutablePath()
+  m.move(to: CGPoint(x: x + 12, y: y + 4)); m.addLine(to: CGPoint(x: x + 15.5, y: y + 12))
+  m.addLine(to: CGPoint(x: x + 12, y: y + 20)); m.addLine(to: CGPoint(x: x + 8.5, y: y + 12)); m.closeSubpath()
+  stroke(c, m, h, 1.3)
+  let n = CGMutablePath()
+  n.move(to: CGPoint(x: x + 12, y: y + 4)); n.addLine(to: CGPoint(x: x + 15.5, y: y + 12)); n.addLine(to: CGPoint(x: x + 8.5, y: y + 12)); n.closeSubpath()
+  fill(c, n, h)
+}
+let gStopwatch: Glyph = { c, x, y, h in
+  stroke(c, circ(x + 12, y + 14, 9), h, 1.6)
+  stroke(c, lineP([(x + 9, y + 2.5), (x + 15, y + 2.5)]), h, 1.8)
+  stroke(c, lineP([(x + 12, y + 3), (x + 12, y + 5)]), h, 1.6)
+  stroke(c, lineP([(x + 12, y + 14), (x + 16, y + 9.5)]), h, 1.8)
+  stroke(c, lineP([(x + 19.5, y + 6.5), (x + 21.5, y + 4.5)]), h, 1.6)
+}
+let gHouse: Glyph = { c, x, y, h in
+  stroke(c, lineP([(x + 3, y + 12), (x + 12, y + 4), (x + 21, y + 12)]), h, 1.8)
+  stroke(c, lineP([(x + 6, y + 10), (x + 6, y + 21), (x + 18, y + 21), (x + 18, y + 10)]), h, 1.6)
+  stroke(c, rr(x + 10, y + 14, 4, 7, 0.5), h, 1.4)
+}
+let gWifi: Glyph = { c, x, y, h in
+  for (k, r) in [F(4.5), 9.5, 14.5].enumerated() {
+    let m = CGMutablePath()
+    m.addArc(center: CGPoint(x: x + 12, y: y + 20), radius: r, startAngle: -.pi * 0.75, endAngle: -.pi * 0.25, clockwise: false)
+    stroke(c, m, h, k == 0 ? 1.8 : 1.6)
+  }
+  fill(c, circ(x + 12, y + 20, 1.8), h)
+}
+let gSpeaker: Glyph = { c, x, y, h in
+  let m = CGMutablePath()
+  m.move(to: CGPoint(x: x + 3, y: y + 9)); m.addLine(to: CGPoint(x: x + 8, y: y + 9)); m.addLine(to: CGPoint(x: x + 13, y: y + 4))
+  m.addLine(to: CGPoint(x: x + 13, y: y + 20)); m.addLine(to: CGPoint(x: x + 8, y: y + 15)); m.addLine(to: CGPoint(x: x + 3, y: y + 15)); m.closeSubpath()
+  stroke(c, m, h, 1.6)
+  for r in [F(5), 9] {
+    let a = CGMutablePath(); a.addArc(center: CGPoint(x: x + 13, y: y + 12), radius: r, startAngle: -.pi / 4, endAngle: .pi / 4, clockwise: false)
+    stroke(c, a, h, 1.6)
+  }
+}
+let gMoon: Glyph = { c, x, y, h in
+  let d = F.pi / 180, m = CGMutablePath()
+  m.addArc(center: CGPoint(x: x + 12, y: y + 12), radius: 9, startAngle: 50 * d, endAngle: 310 * d, clockwise: false)
+  m.addArc(center: CGPoint(x: x + 17, y: y + 12), radius: 6.94, startAngle: -83.5 * d, endAngle: 83.5 * d, clockwise: true)
+  m.closeSubpath(); fill(c, m, h)
+}
+let gCloud: Glyph = { c, x, y, h in
+  let d = F.pi / 180, m = CGMutablePath()
+  m.addArc(center: CGPoint(x: x + 7, y: y + 14.5), radius: 4.8, startAngle: 90 * d, endAngle: 250 * d, clockwise: false)
+  m.addArc(center: CGPoint(x: x + 12.5, y: y + 10.5), radius: 6, startAngle: 200 * d, endAngle: 335 * d, clockwise: false)
+  m.addArc(center: CGPoint(x: x + 18, y: y + 14.5), radius: 4.8, startAngle: 280 * d, endAngle: 450 * d, clockwise: false)
+  m.closeSubpath()
+  stroke(c, m, h, 1.6)
+}
+let gMountain: Glyph = { c, x, y, h in
+  stroke(c, lineP([(x + 2, y + 20), (x + 9, y + 7), (x + 13, y + 13), (x + 16, y + 9), (x + 22, y + 20), (x + 2, y + 20)]), h, 1.6)
+}
+let TAB_GLYPH: [Glyph] = [gGauge, gMap, gFuel, gCompass, gStopwatch, gPulse]
 
 // ================================================================ gosterge
 
@@ -514,10 +575,10 @@ func chromeStatic(_ page: Int, title: String, gear: Bool = true, tabs: Bool = tr
   hairline(C, TOP_SEP)
   if tabs {
     hairline(C, TAB_SEP)
-    for i in 0..<4 {
-      let cx = F(i * 200 + 100)
+    for i in 0..<TAB_N {
+      let cx = tabCX(i)
       TAB_GLYPH[i](C, cx - 12, 422, hTABOFF)
-      ctext(PAGES[i], cx, 458, sf(12.5), hTABOFF, align: 1, kern: 1.6)
+      ctext(PAGES[i], cx, 458, sf(12, "Semibold"), hTABOFF, align: 1, kern: 1.2)
     }
   }
 }
@@ -569,26 +630,27 @@ func makeChromeIcons() {
     if batCover0 == 0 { batCover0 = id }
   }
   // Etkin sekme (sayfa x tema) ve sekme alarmi (sekme x sari/kirmizi)
-  for p in 0..<4 {
+  // Sekme ikonu 128 px; sekmenin ortasi ikonun ortasi (tabX)
+  for p in 0..<TAB_N {
     var ids: [Int] = []
     for r in PALET {
-      ids.append(addIcon(imageH(200, 64, hBG) {
-        let cx: F = 100
-        glow(sigma: 9, alpha: 0.55) { g in fill(g, rr(cx - 52, 54, 104, 4, 2), r.hi) }
-        fill(C, rr(cx - 52, 54, 104, 4, 2), r.hi)
+      ids.append(addIcon(imageH(128, 64, hBG) {
+        let cx: F = 64 + (tabCX(p) - 64 - F(tabX(p)))
+        glow(sigma: 9, alpha: 0.55) { g in fill(g, rr(cx - 48, 54, 96, 4, 2), r.hi) }
+        fill(C, rr(cx - 48, 54, 96, 4, 2), r.hi)
         TAB_GLYPH[p](C, cx - 12, 6, r.hi)
-        ctext(PAGES[p], cx, 42, sf(12.5, "Bold"), hTEXT, align: 1, kern: 1.6)
+        ctext(PAGES[p], cx, 42, sf(12, "Bold"), hTEXT, align: 1, kern: 1.2)
       }))
     }
     tabActive0.append(ids[0])
   }
   tabAlarm0 = nextIcon
-  for p in 0..<4 {
+  for p in 0..<TAB_N {
     for c in [hWARN, hDANGER] {
-      _ = addIcon(imageH(200, 64, hBG) {
-        let cx: F = 100
+      _ = addIcon(imageH(128, 64, hBG) {
+        let cx: F = 64 + (tabCX(p) - 64 - F(tabX(p)))
         TAB_GLYPH[p](C, cx - 12, 6, c)
-        ctext(PAGES[p], cx, 42, sf(12.5, "Bold"), c, align: 1, kern: 1.6)
+        ctext(PAGES[p], cx, 42, sf(12, "Bold"), c, align: 1, kern: 1.2)
         glow(sigma: 4, alpha: 0.8) { g in fill(g, circ(cx + 20, 9, 4), c) }
         fill(C, circ(cx + 20, 9, 4), c)
       })
@@ -596,8 +658,9 @@ func makeChromeIcons() {
   }
 }
 
-// Her gosterge sayfasina eklenen ust bar / sekme kontrolleri (ayni VP'ler)
-func chromeControls(_ page: Int) {
+// Her gosterge sayfasina eklenen ust bar / sekme kontrolleri (ayni VP'ler). tab: alt sekme sirasi.
+// Sekme alarmi VP'leri 0x51C0 + sekme (eskiden 0x5005..08: 4 sekmeye yetiyordu).
+func chromeControls(_ page: Int, tab: Int) {
   let tw = (digitSets["top_white"]!["w"] as! [Int])[0]
   let xs = [CLOCK_X0, CLOCK_X0 + tw, CLOCK_X0 + 2 * tw + 8, CLOCK_X0 + 3 * tw + 8]
   let t0 = digitSets["top_white"]!["icon0"] as! Int
@@ -610,13 +673,14 @@ func chromeControls(_ page: Int) {
   varIcon(page, "akubox", 0x5003, x: 600, y: 6, vmin: 1, vmax: 2, iconMin: batCover0, iconMax: batCover0 + 1)
   artVar(page, "aku", 0x5002, x: BAT_RIGHT, y: CLOCK_Y, set: "bat_ok", digits: 2, decimals: 1, right: true, spName: "aku_p\(page)")
   varIcon(page, "vites_isigi", 0x5004, x: 152, y: 4, vmin: 1, vmax: 12, iconMin: shift0, iconMax: shift0 + 11)
-  varIcon(page, "tema_sekme", 0x5000, x: page * 200, y: TAB_Y, vmin: 0, vmax: PN - 1, iconMin: tabActive0[page], iconMax: tabActive0[page] + PN - 1)
-  for i in 0..<4 where i != page {
-    varIcon(page, "sekme_alarm\(i)", 0x5005 + i, x: i * 200, y: TAB_Y, vmin: 1, vmax: 2, iconMin: tabAlarm0 + i * 2, iconMax: tabAlarm0 + i * 2 + 1)
+  varIcon(page, "tema_sekme", 0x5000, x: tabX(tab), y: TAB_Y, vmin: 0, vmax: PN - 1, iconMin: tabActive0[tab], iconMax: tabActive0[tab] + PN - 1)
+  for i in 0..<TAB_N where i != tab {
+    varIcon(page, "sekme_alarm\(i)", 0x51C0 + i, x: tabX(i), y: TAB_Y, vmin: 1, vmax: 2, iconMin: tabAlarm0 + i * 2, iconMax: tabAlarm0 + i * 2 + 1)
   }
 }
 
 // ================================================================ uretim
+defines["SEKME_N"] = TAB_N
 
 try! FileManager.default.createDirectory(atPath: "\(OUT)/32", withIntermediateDirectories: true)
 try! FileManager.default.createDirectory(atPath: "\(OUT)/\(ICON_LIB)", withIntermediateDirectories: true)
@@ -643,6 +707,10 @@ _ = dinSet("bat_onwarn", DIN_TOP, fg: hWARN, bg: hPILL_WARN)
 _ = dinSet("bat_ondanger", DIN_TOP, fg: hDANGER, bg: hPILL_DANGER)
 _ = dinSet("tbl_white", DIN_TOP, fg: hTEXT, bg: hCARD)
 _ = dinSet("tbl_zebra", DIN_TOP, fg: hTEXT, bg: 0x11151A)   // DURUM tablosunun golgeli satirlari
+_ = dinSet("tbl_dim", DIN_TOP, fg: hTXT2, bg: hCARD)        // PERFORMANS en iyiler
+_ = dinSet("tbl_ok", DIN_TOP, fg: hOK, bg: hCARD)           // tur farki: hizli
+_ = dinSet("tbl_danger", DIN_TOP, fg: hDANGER, bg: hCARD)   // tur farki: yavas
+_ = dinSet("small_bg", DIN_SMALL, fg: hTXT2, bg: hBG)       // G-metre en yuksekleri
 _ = digitSet("yuzde_dim", size: 24, fg: DIM, bg: BG)
 
 makeChromeIcons()
@@ -790,11 +858,12 @@ func cardControls(_ page: Int, _ i: Int, base: Int, prefix: String, glyph: Glyph
                   bar: Bool, alarm: Bool, dash: Bool = false, signed: Bool = false, labels: [String]? = nil, peak: (Int, Int)? = nil) {
   let y = Int(CYS[i])
   let n = "\(prefix)\(i)"
+  let ps = page >= 12 ? page - 9 : page     // 0,1,2 gosterge; 12 -> 3 (0x5180 + 4*sayfa cakismasin)
   if let ls = labels {
     let lw = up8(Int(ls.map { textW($0, sf(13.5), kern: 1.8) }.max()!.rounded(.up)) + 8)
     var l0 = -1
     for l in ls { let id = addIcon(imageH(lw, 24, hCARD) { ctext(l, 4, 12, sf(13.5), hTXT2, kern: 1.8) }); if l0 < 0 { l0 = id } }
-    varIcon(page, "\(n)_etiket", 0x5190 + 4 * page + i, x: Int(CX) + 46, y: y + 14, vmin: 0, vmax: ls.count - 1, iconMin: l0, iconMax: l0 + ls.count - 1)
+    varIcon(page, "\(n)_etiket", 0x5190 + 4 * ps + i, x: Int(CX) + 46, y: y + 14, vmin: 0, vmax: ls.count - 1, iconMin: l0, iconMax: l0 + ls.count - 1)
   }
   if alarm {
     let cv = cardCover(glyph, labels?[0] ?? label, units.count == 1 ? units[0] : "", peak: peak != nil)
@@ -807,7 +876,7 @@ func cardControls(_ page: Int, _ i: Int, base: Int, prefix: String, glyph: Glyph
     let uw = up8(units.map { unitW($0) }.max()! + 6)
     var u0 = -1
     for u in units { let id = addIcon(imageH(uw, 24, hCARD) { ctext(u, F(uw) - 2, 12, sf(15), hTXT2, align: 2, kern: 0.5) }); if u0 < 0 { u0 = id } }
-    varIcon(page, "\(n)_birim", 0x5180 + 4 * page + i, x: Int(CX + CW) - 16 - uw, y: y + 58, vmin: 0, vmax: units.count - 1,
+    varIcon(page, "\(n)_birim", 0x5180 + 4 * ps + i, x: Int(CX + CW) - 16 - uw, y: y + 58, vmin: 0, vmax: units.count - 1,
             iconMin: u0, iconMax: u0 + units.count - 1)
   }
   artVar(page, "\(n)_deger", base + 1, x: vr, y: y + 62 - h / 2, set: "card_white", digits: digits, decimals: decimals,
@@ -820,7 +889,7 @@ func cardControls(_ page: Int, _ i: Int, base: Int, prefix: String, glyph: Glyph
     varIcon(page, "\(n)_tire", base + 3, x: vr - 64, y: y + 62 - h / 2, vmin: 1, vmax: 1, iconMin: dashCard, iconMax: dashCard)
   }
   if let pk = peak {
-    artVar(page, "\(n)_pik", 0x51A0 + 4 * page + i, x: Int(CX + CW) - 18, y: y + 26 - digH("small_card") / 2, set: "small_card",
+    artVar(page, "\(n)_pik", 0x51A0 + 4 * ps + i, x: Int(CX + CW) - 18, y: y + 26 - digH("small_card") / 2, set: "small_card",
            digits: pk.0, decimals: pk.1, signed: signed, right: true, spName: "\(n)_pik_p\(page)")
   }
 }
@@ -875,7 +944,7 @@ do {
                alarm: true, signed: true, peak: (3, 0))
   cardControls(p, 2, base: 0x501A, prefix: "kart", glyph: gThermo(false), label: "IAT", units: BIRIM_SICAK, digits: 3, decimals: 0, bar: true,
                alarm: true, signed: true, peak: (3, 0))
-  chromeControls(p)
+  chromeControls(p, tab: 0)
 }
 
 // ===== SAYFA 1: HARITA =====
@@ -898,7 +967,7 @@ do {
                alarm: false, peak: (2, 2))
   cardControls(p, 2, base: 0x5029, prefix: "har_kart", glyph: gInj, label: "INJ DUTY", units: ["%"], digits: 3, decimals: 0, bar: true,
                alarm: true, peak: (3, 0))
-  chromeControls(p)
+  chromeControls(p, tab: 1)
 }
 
 // ===== SAYFA 2: YAKIT =====
@@ -932,7 +1001,7 @@ do {
   cardControls(p, 1, base: 0x5038, prefix: "yak_kart", glyph: gAvg, label: "ORTALAMA", units: ["L/100", "MPG"], digits: 2, decimals: 1, bar: false,
                alarm: false, dash: true)
   cardControls(p, 2, base: 0x503C, prefix: "yak_kart", glyph: gRoad, label: "YOL", units: ["km", "mi"], digits: 4, decimals: 1, bar: false, alarm: false)
-  chromeControls(p)
+  chromeControls(p, tab: 2)
 }
 
 // ===== SAYFA 3: DURUM =====
@@ -987,7 +1056,7 @@ do {
     artVar(p, "durum_tablo\(i)", r.3, x: 736, y: Int(tblY(i)) - th / 2, set: i % 2 == 1 ? "tbl_zebra" : "tbl_white", digits: 4,
            decimals: r.2, signed: i == 4, right: true)
   }
-  chromeControls(p)
+  chromeControls(p, tab: 5)
 }
 
 // ===== SAYFA 4: ACILIS VE DURUM =====
@@ -1008,6 +1077,8 @@ let statusDefs: [(String, String, UInt32, UInt32)] = [
   ("CORE-8 BULUNDU", "VERİ BEKLENİYOR", 0x007BFF, hTEXT),
   ("ECU CEVAP VERMİYOR", "USB BAĞLI - VERİ YOK", hWARN, hBLACK),
   ("USB HOST HATASI", "YENİDEN BAŞLAT", hDANGER, hTEXT),
+  ("YAZILIM GÜNCELLENİYOR", "KONTAĞI KAPATMA", hWARN, hBLACK),
+  ("EKRAN GÜNCELLENİYOR", "KONTAĞI KAPATMA", hWARN, hBLACK),
 ]
 var status0 = -1
 for (t, pill, pbg, pfg) in statusDefs {
@@ -1048,7 +1119,8 @@ let gSun: Glyph = { c, x, y, h in
     stroke(c, lineP([(x + 12 + cos(a) * 8.5, y + 12 + sin(a) * 8.5), (x + 12 + cos(a) * 11.5, y + 12 + sin(a) * 11.5)]), h, 1.7)
   }
 }
-let SET_SECTIONS: [(String, Glyph)] = [("GÖRÜNÜM", gPalette), ("EKRAN", gSun), ("GÖSTERGE", gGauge), ("ALARMLAR", gBell), ("GPS", gPin)]
+let SET_SECTIONS: [(String, Glyph)] = [("GÖRÜNÜM", gPalette), ("EKRAN", gSun), ("GÖSTERGE", gGauge), ("ALARMLAR", gBell), ("GPS", gPin),
+                                       ("BAĞLANTI", gWifi)]
 let SB_X: F = 16, SB_W: F = 184, SB_Y0: F = 68, SB_H: F = 48, SB_STEP: F = 56
 let SX0: F = 228, SX1: F = 780
 defines["AYAR_SB_Y0"] = Int(SB_Y0); defines["AYAR_SB_ADIM"] = Int(SB_STEP); defines["AYAR_SB_N"] = SET_SECTIONS.count
@@ -1122,7 +1194,7 @@ func motorPreview() -> NSImage {
     digits("top_white", "14", right: CLOCK_X0 + 32, y: CLOCK_Y); put(colonIcon, CLOCK_X0 + 32, CLOCK_Y)
     digits("top_white", "35", right: CLOCK_X0 + 72, y: CLOCK_Y)
     digits("bat_ok", "13.8", right: BAT_RIGHT, y: CLOCK_Y)
-    put(tabActive0[0], 0, TAB_Y)
+    put(tabActive0[0], tabX(0), TAB_Y)
   }
   let im = NSImage(size: NSSize(width: W, height: H)); im.addRepresentation(rep); return im
 }
@@ -1285,23 +1357,49 @@ for sel in 0..<2 {
   })
   if birimSeg0 < 0 { birimSeg0 = id }
 }
+// Gece modu: KAPALI / OTOMATIK (gunes batinca gece isigi)
+var geceSeg0 = -1
+for sel in 0..<2 {
+  let id = addIcon(imageH(560, 56, hBG) {
+    for k in 0..<2 {
+      let x: F = 4 + F(k) * 278, on = k == sel
+      if on {
+        glow(sigma: 5, alpha: 0.35) { g in fill(g, rr(x, 2, 274, 52, 12), hTEXT) }
+        fill(C, rr(x, 2, 274, 52, 12), hTEXT)
+      } else {
+        fill(C, rr(x, 2, 274, 52, 12), hCARD); stroke(C, rr(x + 0.5, 2.5, 273, 51, 11.5), hEDGE, 1)
+      }
+      ctext(k == 0 ? "KAPALI" : "OTOMATİK", x + 137, 19, sf(14, "Bold"), on ? 0x0A0C0E : hTEXT, align: 1, kern: 1.4)
+      ctext(k == 0 ? "hep gündüz ışığı" : "güneş batınca gece ışığı (GPS)", x + 137, 38, sf(11.5), on ? 0x3A3F46 : hTXT2, align: 1)
+    }
+  })
+  if geceSeg0 < 0 { geceSeg0 = id }
+}
 saveJPEG(imageH(W, H, hBG) {
   settingsStatic(1)
-  sectionLabel("PARLAKLIK", 80)
+  sectionLabel("PARLAKLIK (GÜNDÜZ)", 80)
   ctext("%", 760, 80, sf(14), hTXT2)
   button(228, 100, 56, 48, "−"); button(724, 100, 56, 48, "+")
-  ctext("Gösterge sayfalarında üst çubuğa kısa dokunmak da parlaklığı değiştirir (100 / 60 / 30 / 10).", SX0, 178, sf(12), hTXT3)
-  sectionLabel("BİRİMLER", 228)
-  ctext("Alarm sınırları da seçilen birimle gösterilir; içeride metrik saklanır.", SX0, 330, sf(12), hTXT3)
+  sectionLabel("GECE MODU", 180)
+  sectionLabel("GECE PARLAKLIĞI", 272)
+  ctext("%", 760, 272, sf(14), hTXT2)
+  button(228, 290, 56, 48, "−"); button(724, 290, 56, 48, "+")
+  sectionLabel("BİRİMLER", 366)
+  gMoon(C, 386, 168, hTXT2)
 }, "\(OUT)/32/7.png")
 do {
   let p = 7
-  varIcon(p, "ayar_birim", 0x50ED, x: 224, y: 240, vmin: 0, vmax: 1, iconMin: birimSeg0, iconMax: birimSeg0 + 1)
+  varIcon(p, "ayar_birim", 0x50ED, x: 224, y: 376, vmin: 0, vmax: 1, iconMin: birimSeg0, iconMax: birimSeg0 + 1)
   varIcon(p, "ayar_parlaklik", 0x50E8, x: 300, y: 112, vmin: 1, vmax: 10, iconMin: blBar0, iconMax: blBar0 + 9)
   artVar(p, "ayar_parlaklik_yuzde", 0x50E9, x: 756, y: 80 - digH("top_white") / 2, set: "top_white", digits: 3, right: true)
+  varIcon(p, "ayar_gece", 0x52E0, x: 224, y: 194, vmin: 0, vmax: 1, iconMin: geceSeg0, iconMax: geceSeg0 + 1)
+  varIcon(p, "ayar_gece_parlaklik", 0x52E1, x: 300, y: 302, vmin: 1, vmax: 10, iconMin: blBar0, iconMax: blBar0 + 9)
+  artVar(p, "ayar_gece_yuzde", 0x52E2, x: 756, y: 272 - digH("top_white") / 2, set: "top_white", digits: 3, right: true)
 }
 
-defines["EKRAN_BIRIM_Y0"] = 244; defines["EKRAN_BIRIM_X0"] = 228; defines["EKRAN_BIRIM_DX"] = 278
+defines["EKRAN_BIRIM_Y0"] = 380; defines["EKRAN_BIRIM_X0"] = 228; defines["EKRAN_BIRIM_DX"] = 278
+defines["EKRAN_GECE_Y0"] = 196; defines["EKRAN_GECE_H"] = 52
+defines["EKRAN_GBL_Y0"] = 290                     // gece parlakligi +/- ve cubuk (gunduz: 100)
 // ===== SAYFA 8: GOSTERGE (devir ust siniri, kirmizi bolge)
 var rpmSeg0 = -1
 for sel in 0..<3 {
@@ -1343,6 +1441,7 @@ let ALARM_AD = ["DEVİR / VİTES IŞIĞI", "SU SICAKLIĞI (CLT)", "EMME HAVASI (
 let ALARM_BIRIM = ["rpm", "°C", "°C", "bar", "%", "V", "km/h"]
 let ALARM_BIRIM_US = ["rpm", "°F", "°F", "psi", "%", "V", "mph"]
 let ALARM_ONDALIK = [0, 0, 0, 0, 0, 1, 0]
+defines["SES_SATIR_Y"] = 412
 func alarmRowY(_ i: Int) -> F { 64 + F(i) * 48 }
 defines["ALARM_SATIR_Y0"] = 64; defines["ALARM_SATIR_ADIM"] = 48
 saveJPEG(imageH(W, H, hBG) {
@@ -1355,6 +1454,11 @@ saveJPEG(imageH(W, H, hBG) {
     ctext("ÜST", 544, y + 22, sf(11), hTXT3, kern: 1.2)
     if ALARM_BIRIM[i] == ALARM_BIRIM_US[i] { ctext(ALARM_BIRIM[i], 646, y + 23, sf(12.5), hTXT2) }
   }
+  panel(228, 412, 552, 44)
+  gSpeaker(C, 242, 422, hTXT2)
+  ctext("SESLİ UYARI", 276, 434, sf(13.5), hTEXT)
+  ctext("kırmızı alarmda bip", 392, 434, sf(11.5), hTXT3)
+  button(588, 414, 96, 40, "DENE", small: true)
 }, "\(OUT)/32/9.png")
 do {
   let p = 9
@@ -1376,6 +1480,8 @@ do {
     varIcon(p, "liste_alt_tire\(i)", 0x50A0 + i, x: 524 - 48, y: y + 22 - th / 2, vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
   }
 }
+
+do { varIcon(9, "ses_anahtar", 0x52E8, x: 712, y: 418, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1) }
 
 // ===== SAYFA 10: ALARM DUZENLE
 var alarmName0 = -1, alarmUnit0 = -1
@@ -1479,6 +1585,385 @@ do {
   varIcon(p, "gps_saat_tire", 0x50CE, x: 420, y: ry(7), vmin: 1, vmax: 1, iconMin: timeDash, iconMax: timeDash)
   artVar(p, "gps_yas", 0x50D0, x: 500, y: ry(8), set: "tbl_white", digits: 3, decimals: 1, right: true)
   varIcon(p, "gps_yas_tire", 0x50D1, x: 500 - 48, y: ry(8), vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
+}
+
+
+// ================================================================ YENI SAYFALAR (2026-12-09)
+
+// Kucuk birim ve isaret ikonlari (kart zemini)
+func kucukYazi(_ s: String, w: Int, _ c: UInt32 = hTXT2, bg: UInt32 = hCARD, f: NSFont = sf(10.5, "Semibold")) -> Int {
+  addIcon(imageH(w, 16, bg) { ctext(s, 1, 8, f, c, kern: 0.3) })
+}
+let kDash = addIcon(imageH(32, 16, hCARD) { ctext("--", 1, 8, din(DIN_SMALL), hTXT3) })
+func ikiNokta(_ x: F, _ y: F, _ r: F, _ c: UInt32) { fill(C, circ(x, y - r * 1.9, r), c); fill(C, circ(x, y + r * 1.9, r), c) }
+
+// ===== SAYFA 12: YOLCULUK (pusula, yolculuk, rakim, eve uzaklik, hava) =====
+let PUS_CX: F = 215, PUS_CY: F = 234, PUS_R: F = 136
+defines["PUSULA_CX"] = Int(PUS_CX); defines["PUSULA_CY"] = Int(PUS_CY); defines["PUSULA_R"] = Int(PUS_R)
+// Hareket yonu isareti: halkanin uzerinde, 36 kare (10 derece), ucu disa; siyah zemin seffaf.
+// ESP32 SP+1/SP+2 ile konumlar (isaretin merkezi - 16).
+var yonIsaret0 = -1
+for k in 0..<36 {
+  let id = addIcon(imageH(32, 32, hBG) {
+    let a = F(k) * 10 * .pi / 180
+    let ux = sin(a), uy = -cos(a), px = -uy, py = ux
+    let m = CGMutablePath()
+    m.move(to: CGPoint(x: 16 + ux * 12, y: 16 + uy * 12))
+    m.addLine(to: CGPoint(x: 16 - ux * 7 + px * 8, y: 16 - uy * 7 + py * 8))
+    m.addLine(to: CGPoint(x: 16 - ux * 3, y: 16 - uy * 3))
+    m.addLine(to: CGPoint(x: 16 - ux * 7 - px * 8, y: 16 - uy * 7 - py * 8))
+    m.closeSubpath()
+    glow(sigma: 3, alpha: 0.8) { g in fill(g, m, hTEXT) }
+    fill(C, m, hTEXT)
+  })
+  if yonIsaret0 < 0 { yonIsaret0 = id }
+}
+let evIsaret = addIcon(imageH(32, 32, hBG) {
+  glow(sigma: 3, alpha: 0.9) { g in gHouse(g, 4, 4, hOK) }
+  gHouse(C, 4, 4, hOK)
+})
+let YON_AD = ["K", "KD", "D", "GD", "G", "GB", "B", "KB", "--"]
+var yonHarf0 = -1
+for s in YON_AD {
+  let id = addIcon(imageH(144, 56, hBG) { ctext(s, 72, 28, sfd(40, "Bold"), s == "--" ? hTXT3 : hTEXT, align: 1, kern: 1) })
+  if yonHarf0 < 0 { yonHarf0 = id }
+}
+// Hava ikonlari (40 px, kart zemini): 1 acik, 2 parcali, 3 kapali, 4 sis, 5 yagmur, 6 kar, 7 saganak, 8 firtina,
+// 9 acik gece, 10 parcali gece
+func bulutCiz(_ x: F, _ y: F, _ s: F, _ c: UInt32) {
+  fill(C, circ(x + 12 * s, y + 24 * s, 7 * s), c); fill(C, circ(x + 20 * s, y + 17 * s, 9.5 * s), c)
+  fill(C, circ(x + 28.5 * s, y + 23 * s, 7.5 * s), c); fill(C, rr(x + 5 * s, y + 23 * s, 31 * s, 8 * s, 4 * s), c)
+}
+func gunesCiz(_ cx: F, _ cy: F, _ r: F) {
+  fill(C, circ(cx, cy, r), hWARN)
+  for k in 0..<8 {
+    let a = F(k) * .pi / 4
+    stroke(C, lineP([(cx + cos(a) * (r + 2.5), cy + sin(a) * (r + 2.5)), (cx + cos(a) * (r + 6), cy + sin(a) * (r + 6))]), hWARN, 2)
+  }
+}
+func ayCiz(_ x: F, _ y: F, _ s: F) { C.saveGState(); C.translateBy(x: x, y: y); C.scaleBy(x: s, y: s); gMoon(C, 0, 0, 0xC8D2E0); C.restoreGState() }
+let hBULUT: UInt32 = 0x9AA1AA, hYAGMUR: UInt32 = 0x4A9EFF
+var havaIkon0 = -1
+for k in 1...10 {
+  let id = addIcon(imageH(40, 40, hCARD) {
+    switch k {
+    case 1: gunesCiz(20, 20, 8)
+    case 2: gunesCiz(14, 13, 6); bulutCiz(4, 8, 0.9, hBULUT)
+    case 3: bulutCiz(0, 3, 1, hBULUT)
+    case 4: for (j, w) in [F(26), 30, 22].enumerated() { stroke(C, lineP([(20 - w / 2, 12 + F(j) * 8), (20 + w / 2, 12 + F(j) * 8)]), hBULUT, 2.6) }
+    case 5: bulutCiz(0, -3, 1, hBULUT); for j in 0..<3 { stroke(C, lineP([(12 + F(j) * 8, 31), (10 + F(j) * 8, 37)]), hYAGMUR, 2) }
+    case 6: bulutCiz(0, -3, 1, hBULUT); for j in 0..<3 { fill(C, circ(12 + F(j) * 8, 34, 2.2), hTEXT) }
+    case 7: bulutCiz(0, -3, 1, 0x7A818A); for j in 0..<4 { stroke(C, lineP([(9 + F(j) * 7, 30), (6 + F(j) * 7, 38)]), hYAGMUR, 2.6) }
+    case 8:
+      bulutCiz(0, -3, 1, 0x6B727B)
+      let m = CGMutablePath(); m.move(to: CGPoint(x: 22, y: 26)); m.addLine(to: CGPoint(x: 16, y: 33)); m.addLine(to: CGPoint(x: 20, y: 33))
+      m.addLine(to: CGPoint(x: 17, y: 39)); m.addLine(to: CGPoint(x: 25, y: 31)); m.addLine(to: CGPoint(x: 21, y: 31)); m.closeSubpath(); fill(C, m, hWARN)
+    case 9: ayCiz(6, 6, 1.2)
+    default: ayCiz(4, 3, 0.9); bulutCiz(4, 8, 0.9, hBULUT)
+    }
+  })
+  if havaIkon0 < 0 { havaIkon0 = id }
+}
+var egilim0 = -1   // 1 yukseliyor, 2 sabit, 3 dusuyor
+for k in 1...3 {
+  let id = addIcon(imageH(16, 16, hCARD) {
+    let c: UInt32 = k == 2 ? hTXT2 : (k == 1 ? hOK : hWARN)
+    if k == 2 { stroke(C, lineP([(2, 8), (13, 8)]), c, 1.8); stroke(C, lineP([(9, 4), (13, 8), (9, 12)]), c, 1.8) }
+    else {
+      let up = k == 1
+      stroke(C, lineP([(8, up ? 14 : 2), (8, up ? 3 : 13)]), c, 1.8)
+      stroke(C, lineP([(4, up ? 7 : 9), (8, up ? 3 : 13), (12, up ? 7 : 9)]), c, 1.8)
+    }
+  })
+  if egilim0 < 0 { egilim0 = id }
+}
+let hizBirimK0 = kucukYazi("km/h", w: 40); _ = kucukYazi("mph", w: 40)
+let yolBirimK0 = kucukYazi("km", w: 24); _ = kucukYazi("mi", w: 24)
+let basincBirim0 = kucukYazi("hPa", w: 32); _ = kucukYazi("inHg", w: 32)
+let kaynak0 = kucukYazi("SENSÖR", w: 64, hTXT3); _ = kucukYazi("İNTERNET", w: 64, hTXT3)
+let evIpucu = kucukYazi("uzun bas: evi buraya kaydet", w: 240, hTXT3)
+func kucukEtiket(_ s: String, _ x: F, _ y: F) { ctext(s, x, y, sf(10.5, "Bold"), hTXT3, kern: 1) }
+func okIsareti(_ x: F, _ y: F, yukari: Bool) {
+  let m = CGMutablePath()
+  if yukari { m.move(to: CGPoint(x: x, y: y + 4)); m.addLine(to: CGPoint(x: x + 4, y: y - 3)); m.addLine(to: CGPoint(x: x + 8, y: y + 4)) }
+  else { m.move(to: CGPoint(x: x, y: y - 4)); m.addLine(to: CGPoint(x: x + 4, y: y + 3)); m.addLine(to: CGPoint(x: x + 8, y: y - 4)) }
+  m.closeSubpath(); fill(C, m, hWARN)
+}
+let YOL_ALT: F = 96          // kartta alt satirin yuksekligi (kart ustunden); buyuk rakam hucresi y+38..86
+// HAVA kartinin alt satirindaki sabit yazilar ikon: buzlanma kapagi (opak) arka plani orter, bu ikon kapaktan sonra cizilir
+let havaAlt = addIcon(imageH(320, 16, hCARD) {
+  kucukEtiket("YAĞIŞ", 0, 8); ctext("%", 42, 8, sf(11, "Semibold"), hTXT2)
+  okIsareti(214, 8, yukari: true); ikiNokta(240, 8, 1.1, hTXT2)
+  okIsareti(266, 8, yukari: false); ikiNokta(292, 8, 1.1, hTXT2)
+})
+let gunesTire = addIcon(imageH(104, 16, hCARD) {
+  okIsareti(0, 8, yukari: true); ctext("--", 12, 8, din(DIN_SMALL), hTXT3)
+  okIsareti(52, 8, yukari: false); ctext("--", 64, 8, din(DIN_SMALL), hTXT3)
+})
+let yonKapak = addIcon(imageH(72, 32, hBG) {})
+saveJPEG(imageH(W, H, hBG) {
+  chromeStatic(12, title: "YOLCULUK")
+  stroke(C, circ(PUS_CX, PUS_CY, PUS_R), 0x2A3038, 2)
+  stroke(C, circ(PUS_CX, PUS_CY, PUS_R - 46), 0x15191D, 1)
+  for k in 0..<72 {
+    let a = F(k) * 5 * .pi / 180, s = sin(a), co = -cos(a)
+    let major = k % 18 == 0, mid = k % 6 == 0
+    let r0 = PUS_R - (major ? 16 : mid ? 11 : 6), r1 = PUS_R - 3
+    stroke(C, lineP([(PUS_CX + s * r0, PUS_CY + co * r0), (PUS_CX + s * r1, PUS_CY + co * r1)]), major || mid ? hTXT2 : hTXT3, major ? 2.2 : 1.2)
+  }
+  for (i, l) in ["K", "D", "G", "B"].enumerated() {
+    let a = F(i) * .pi / 2, r = PUS_R - 30
+    ctext(l, PUS_CX + sin(a) * r, PUS_CY - cos(a) * r, sf(16, "Bold"), i == 0 ? hBRAND : hTXT2, align: 1)
+  }
+  ctext("°", PUS_CX + 26, PUS_CY + 22, sf(16), hTXT2)
+  cardBackFor(0, glyph: gRoad, label: "YOLCULUK", units: ["km", "mi"], labels: nil, peak: false)
+  cardBackFor(1, glyph: gMountain, label: "RAKIM", units: ["m", "ft"], labels: nil, peak: true)
+  cardBackFor(2, glyph: gCloud, label: "", units: ["°C", "°F"], labels: ["BUZLANMA", "HAVA"], peak: false)
+  let r0 = CYS[0] + YOL_ALT, r1 = CYS[1] + YOL_ALT
+  kucukEtiket("SÜRE", 446, r0); ikiNokta(512, r0, 1.2, hTXT2)
+  kucukEtiket("ORT", 566, r0); kucukEtiket("MAKS", 650, r0)
+  kucukEtiket("EVE", 446, r1)
+}, "\(OUT)/32/12.png")
+do {
+  let p = 12
+  cardControls(p, 0, base: 0x5200, prefix: "yol_kart", glyph: gRoad, label: "YOLCULUK", units: ["km", "mi"], digits: 4, decimals: 1,
+               bar: false, alarm: false)
+  cardControls(p, 1, base: 0x5204, prefix: "yol_kart", glyph: gMountain, label: "RAKIM", units: ["m", "ft"], digits: 4, decimals: 0,
+               bar: false, alarm: false, dash: true, signed: true, peak: (4, 0))
+  cardControls(p, 2, base: 0x5208, prefix: "yol_kart", glyph: gCloud, label: "HAVA", units: ["°C", "°F"], digits: 2, decimals: 0,
+               bar: false, alarm: true, dash: true, signed: true, labels: ["BUZLANMA", "HAVA"])
+  varIcon(p, "hava_alt", 0x522E, x: 446, y: Int(CYS[2] + YOL_ALT) - 8, vmin: 0, vmax: 0, iconMin: havaAlt, iconMax: havaAlt)
+  // pusula
+  varIcon(p, "yon_harf", 0x5210, x: Int(PUS_CX) - 72, y: Int(PUS_CY) - 46, vmin: 1, vmax: 9, iconMin: yonHarf0, iconMax: yonHarf0 + 8)
+  artVar(p, "yon_derece", 0x5211, x: Int(PUS_CX) + 24, y: Int(PUS_CY) + 22 - digH("top_white") / 2, set: "top_white", digits: 3, right: true)
+  varIcon(p, "yon_kapak", 0x522F, x: Int(PUS_CX) - 28, y: Int(PUS_CY) + 6, vmin: 1, vmax: 1, iconMin: yonKapak, iconMax: yonKapak)
+  varIcon(p, "ev_isaret", 0x5213, x: Int(PUS_CX) - 16, y: Int(PUS_CY - PUS_R) - 16, vmin: 1, vmax: 1, iconMin: evIsaret, iconMax: evIsaret,
+          spName: "ev_isaret_p12", seffaf: true)
+  varIcon(p, "yon_isaret", 0x5212, x: Int(PUS_CX) - 16, y: Int(PUS_CY - PUS_R) - 16, vmin: 0, vmax: 35, iconMin: yonIsaret0, iconMax: yonIsaret0 + 35,
+          spName: "yon_isaret_p12", seffaf: true)
+  // kart 0 alt satir: sure h:mm, ortalama ve en yuksek hiz
+  let sh = digH("small_card"), sc0 = digitSets["small_card"]!["icon0"] as! Int
+  let r0 = Int(CYS[0] + YOL_ALT) - sh / 2, r1 = Int(CYS[1] + YOL_ALT) - sh / 2, r2 = Int(CYS[2] + YOL_ALT) - sh / 2
+  artVar(p, "yol_sure_saat", 0x5214, x: 509, y: r0, set: "small_card", digits: 2, right: true)
+  varIcon(p, "yol_sure_dk0", 0x5215, x: 516, y: r0, vmin: 0, vmax: 9, iconMin: sc0, iconMax: sc0 + 9)
+  varIcon(p, "yol_sure_dk1", 0x5216, x: 524, y: r0, vmin: 0, vmax: 9, iconMin: sc0, iconMax: sc0 + 9)
+  artVar(p, "yol_ort", 0x5217, x: 626, y: r0, set: "small_card", digits: 3, right: true)
+  artVar(p, "yol_maks", 0x5218, x: 710, y: r0, set: "small_card", digits: 3, right: true)
+  varIcon(p, "yol_hiz_birim", 0x5219, x: 716, y: Int(CYS[0] + YOL_ALT) - 8, vmin: 0, vmax: 1, iconMin: hizBirimK0, iconMax: hizBirimK0 + 1)
+  // kart 1 alt satir: eve uzaklik (ev kayitli degilse ipucu)
+  artVar(p, "ev_mesafe", 0x521A, x: 530, y: r1, set: "small_card", digits: 4, decimals: 1, right: true)
+  varIcon(p, "ev_birim", 0x521B, x: 534, y: Int(CYS[1] + YOL_ALT) - 8, vmin: 0, vmax: 1, iconMin: yolBirimK0, iconMax: yolBirimK0 + 1)
+  varIcon(p, "ev_ipucu", 0x521C, x: 474, y: Int(CYS[1] + YOL_ALT) - 8, vmin: 1, vmax: 1, iconMin: evIpucu, iconMax: evIpucu)
+  // kart 2: hava ikonu, kaynak, yagis, basinc, gunes saatleri
+  varIcon(p, "hava_ikon", 0x521D, x: 628, y: Int(CYS[2]) + 36, vmin: 1, vmax: 10, iconMin: havaIkon0, iconMax: havaIkon0 + 9)
+  varIcon(p, "hava_kaynak", 0x521E, x: 690, y: Int(CYS[2]) + 18, vmin: 1, vmax: 2, iconMin: kaynak0, iconMax: kaynak0 + 1)
+  artVar(p, "hava_yagis", 0x521F, x: 498, y: r2, set: "small_card", digits: 3)
+  varIcon(p, "hava_yagis_tire", 0x5220, x: 496, y: Int(CYS[2] + YOL_ALT) - 8, vmin: 1, vmax: 1, iconMin: kDash, iconMax: kDash)
+  artVar(p, "basinc", 0x5221, x: 602, y: r2, set: "small_card", digits: 4, right: true, spName: "basinc_p12")
+  varIcon(p, "basinc_birim", 0x5222, x: 605, y: Int(CYS[2] + YOL_ALT) - 8, vmin: 0, vmax: 1, iconMin: basincBirim0, iconMax: basincBirim0 + 1)
+  varIcon(p, "basinc_egilim", 0x5223, x: 638, y: Int(CYS[2] + YOL_ALT) - 8, vmin: 1, vmax: 3, iconMin: egilim0, iconMax: egilim0 + 2)
+  varIcon(p, "basinc_tire", 0x5224, x: 570, y: Int(CYS[2] + YOL_ALT) - 8, vmin: 1, vmax: 1, iconMin: kDash, iconMax: kDash)
+  for (k, x) in [670, 678, 690, 698].enumerated() {
+    varIcon(p, "gunes_dogus\(k)", 0x5225 + k, x: x, y: r2, vmin: 0, vmax: 9, iconMin: sc0, iconMax: sc0 + 9)
+  }
+  for (k, x) in [722, 730, 742, 750].enumerated() {
+    varIcon(p, "gunes_batis\(k)", 0x5229 + k, x: x, y: r2, vmin: 0, vmax: 9, iconMin: sc0, iconMax: sc0 + 9)
+  }
+  varIcon(p, "gunes_tire", 0x522D, x: 660, y: Int(CYS[2] + YOL_ALT) - 8, vmin: 1, vmax: 1, iconMin: gunesTire, iconMax: gunesTire)
+  chromeControls(p, tab: 3)
+}
+
+// ===== SAYFA 13 / 14: PERFORMANS (13 DRAG, 14 TUR), solda G-metre =====
+let G_CX: F = 215, G_CY: F = 238, G_R: F = 136, G_MAX: F = 1.2
+defines["GMETRE_CX"] = Int(G_CX); defines["GMETRE_CY"] = Int(G_CY); defines["GMETRE_R"] = Int(G_R); defines["GMETRE_MAX_G100"] = Int(G_MAX * 100)
+var gNokta0 = -1
+for r in PALET {
+  let id = addIcon(imageH(32, 32, hBG) {
+    glow(sigma: 4, alpha: 0.9) { g in fill(g, circ(16, 16, 8), r.hi) }
+    fill(C, circ(16, 16, 8), r.hi); fill(C, circ(16, 16, 3.2), hTEXT)
+  })
+  if gNokta0 < 0 { gNokta0 = id }
+}
+func gmetreArka() {
+  for (g, c, w) in [(F(1.2), UInt32(0x2A3038), F(2)), (1.0, 0x1E2329, 1.4), (0.5, 0x1E2329, 1.2)] {
+    stroke(C, circ(G_CX, G_CY, G_R * g / G_MAX), c, w)
+  }
+  stroke(C, lineP([(G_CX - G_R, G_CY), (G_CX + G_R, G_CY)]), 0x161A1F, 1)
+  stroke(C, lineP([(G_CX, G_CY - G_R), (G_CX, G_CY + G_R)]), 0x161A1F, 1)
+  for g in [F(0.5), 1.0] {
+    let r = G_R * g / G_MAX
+    ctext(g == 0.5 ? "0.5" : "1.0", G_CX + r * 0.707 + 4, G_CY - r * 0.707 - 6, sf(10, "Semibold"), hTXT3)
+  }
+  ctext("İVME", G_CX - 6, 82, sf(11, "Bold"), hTXT3, align: 2, kern: 1.2)
+  ctext("FREN", G_CX - 6, 394, sf(11, "Bold"), hTXT3, align: 2, kern: 1.2)
+  ctext("SOL", 44, 222, sf(11, "Bold"), hTXT3, align: 1, kern: 1.2)
+  ctext("SAĞ", 388, 222, sf(11, "Bold"), hTXT3, align: 1, kern: 1.2)
+  ctext("g", G_CX + 26, G_CY + 96, sf(14), hTXT2)
+}
+func gmetreKontrol(_ p: Int) {
+  let sh = digH("small_bg")
+  artVar(p, "g_max_ivme", 0x5241, x: Int(G_CX) + 2, y: 82 - sh / 2, set: "small_bg", digits: 1, decimals: 2)
+  artVar(p, "g_max_fren", 0x5242, x: Int(G_CX) + 2, y: 394 - sh / 2, set: "small_bg", digits: 1, decimals: 2)
+  artVar(p, "g_max_sol", 0x5243, x: 28, y: 244 - sh / 2, set: "small_bg", digits: 1, decimals: 2)
+  artVar(p, "g_max_sag", 0x5244, x: 372, y: 244 - sh / 2, set: "small_bg", digits: 1, decimals: 2)
+  artVar(p, "g_anlik", 0x5245, x: Int(G_CX) + 22, y: Int(G_CY) + 96 - digH("top_white") / 2, set: "top_white", digits: 1, decimals: 2, right: true)
+  varIcon(p, "g_nokta", 0x5240, x: Int(G_CX) - 16, y: Int(G_CY) - 16, vmin: 0, vmax: PN - 1, iconMin: gNokta0, iconMax: gNokta0 + PN - 1,
+          spName: "g_nokta_p\(p)", seffaf: true)
+}
+func durumHap(_ s: String, _ c: UInt32) -> NSBitmapImageRep {
+  imageH(280, 40, hBG) {
+    fill(C, rr(2, 4, 276, 32, 16), mixc(hBG, c, 0.14)); stroke(C, rr(2.5, 4.5, 275, 31, 15.5), c, 1, 0.7)
+    glow(sigma: 3, alpha: 0.8) { g in fill(g, circ(22, 20, 4.5), c) }
+    fill(C, circ(22, 20, 4.5), c)
+    ctext(s, 36, 20, sf(12.5, "Bold"), c == hTXT2 ? hTEXT : c, kern: 1)
+  }
+}
+var dragDurum0 = -1
+for (s, c) in [("GPS YOK", hDANGER), ("GPS HAZIRLANIYOR (10 Hz)", hWARN), ("DUR VE BEKLE", hTXT2), ("HAZIR · GAZA BAS", hOK),
+               ("ÖLÇÜLÜYOR", hTEXT), ("BİTTİ", hTEXT)] {
+  let id = addIcon(durumHap(s, c)); if dragDurum0 < 0 { dragDurum0 = id }
+}
+var turDurum0 = -1
+for (s, c) in [("GPS YOK", hDANGER), ("GPS HAZIRLANIYOR (10 Hz)", hWARN), ("ÇİZGİ YOK · ÇİZGİ KOY", hTXT2), ("HAZIR · ÇİZGİYİ GEÇ", hOK),
+               ("TURDA", hTEXT)] {
+  let id = addIcon(durumHap(s, c)); if turDurum0 < 0 { turDurum0 = id }
+}
+func modSegment(_ drag: Bool) {
+  let x: F = 430, y: F = 64, w: F = 180, h: F = 44
+  fill(C, rr(x, y, w, h, 12), hCARD); stroke(C, rr(x + 0.5, y + 0.5, w - 1, h - 1, 11.5), hEDGE, 1)
+  let sx = drag ? x + 3 : x + w / 2
+  fill(C, rr(sx, y + 3, w / 2 - 3, h - 6, 9), hTEXT)
+  ctext("DRAG", x + w / 4 + 1, y + h / 2, sf(13, "Bold"), drag ? 0x0A0C0E : hTXT2, align: 1, kern: 1.4)
+  ctext("TUR", x + 3 * w / 4 - 1, y + h / 2, sf(13, "Bold"), drag ? hTXT2 : 0x0A0C0E, align: 1, kern: 1.4)
+}
+defines["PERF_MOD_X0"] = 430; defines["PERF_MOD_Y0"] = 64; defines["PERF_MOD_W"] = 180; defines["PERF_MOD_H"] = 44
+defines["PERF_SAG_X0"] = 620; defines["PERF_TABLO_Y0"] = 230; defines["PERF_TABLO_Y1"] = 404
+let DRAG_SATIR = [("0–100 km/h", "0–60 mph"), ("100–200 km/h", "60–130 mph"), ("201 m", "1/8 mil"), ("402 m", "1/4 mil"),
+                  ("FREN 100–0 m", "FREN 60–0 ft")]
+let DR_Y0: F = 270, DR_DY: F = 27
+var dragEtiket0: [Int] = []
+for (m, u) in DRAG_SATIR {
+  let id = addIcon(imageH(104, 24, hCARD) { ctext(m, 2, 12, sf(12, "Semibold"), hTEXT, kern: 0.2) })
+  _ = addIcon(imageH(104, 24, hCARD) { ctext(u, 2, 12, sf(12, "Semibold"), hTEXT, kern: 0.2) })
+  dragEtiket0.append(id)
+}
+let hizBirimB0 = addIcon(imageH(48, 24, hBG) { ctext("km/h", 2, 12, sf(14), hTXT2) }); _ = addIcon(imageH(48, 24, hBG) { ctext("mph", 2, 12, sf(14), hTXT2) })
+saveJPEG(imageH(W, H, hBG) {
+  chromeStatic(13, title: "PERFORMANS")
+  gmetreArka()
+  modSegment(true)
+  panel(620, 64, 160, 44); ctext("ROLLOUT", 632, 86, sf(11.5, "Bold"), hTXT2, kern: 1.2)
+  ctext("Hz", 750, 138, sf(11.5, "Semibold"), hTXT3)
+  ctext("sn", 604, 198, sf(15), hTXT2)
+  panel(430, 230, 350, 174)
+  for (s, x) in [("SON", F(626)), ("ÇIKIŞ", 690), ("EN İYİ", 766)] { ctext(s, x, 248, sf(10.5, "Bold"), hTXT3, align: 2, kern: 1.2) }
+  for i in 1..<DRAG_SATIR.count { fill(C, rr(440, DR_Y0 + F(i) * DR_DY - DR_DY / 2, 330, 1, 0.5), 0x181C21) }
+}, "\(OUT)/32/13.png")
+do {
+  let p = 13
+  gmetreKontrol(p)
+  varIcon(p, "drag_durum", 0x5280, x: 428, y: 118, vmin: 1, vmax: 6, iconMin: dragDurum0, iconMax: dragDurum0 + 5)
+  artVar(p, "perf_hz", 0x5281, x: 746, y: 138 - digH("top_white") / 2, set: "top_white", digits: 2, right: true)
+  artVar(p, "drag_sure", 0x5282, x: 598, y: 196 - digH("spd_white") / 2, set: "spd_white", digits: 2, decimals: 2, right: true)
+  artVar(p, "drag_hiz", 0x5283, x: 722, y: 196 - digH("spd_white") / 2, set: "spd_white", digits: 3, right: true)
+  varIcon(p, "drag_hiz_birim", 0x5284, x: 728, y: 186, vmin: 0, vmax: 1, iconMin: hizBirimB0, iconMax: hizBirimB0 + 1)
+  varIcon(p, "drag_rollout", 0x5285, x: 708, y: 70, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1)
+  let th = digH("tbl_white")
+  for i in 0..<DRAG_SATIR.count {
+    let y = Int(DR_Y0 + F(i) * DR_DY)
+    varIcon(p, "drag_etiket\(i)", 0x5250 + i, x: 444, y: y - 12, vmin: 0, vmax: 1, iconMin: dragEtiket0[i], iconMax: dragEtiket0[i] + 1)
+    artVar(p, "drag_son\(i)", 0x5258 + i, x: 626, y: y - th / 2, set: "tbl_white", digits: 2, decimals: 2, right: true, spName: "drag_son\(i)_p13")
+    varIcon(p, "drag_son_tire\(i)", 0x5260 + i, x: 626 - 48, y: y - th / 2, vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
+    artVar(p, "drag_eniyi\(i)", 0x5268 + i, x: 766, y: y - th / 2, set: "tbl_dim", digits: 2, decimals: 2, right: true, spName: "drag_eniyi\(i)_p13")
+    varIcon(p, "drag_eniyi_tire\(i)", 0x5270 + i, x: 766 - 48, y: y - th / 2, vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
+    if i == 2 || i == 3 {
+      artVar(p, "drag_cikis\(i)", 0x5278 + i, x: 690, y: y - th / 2, set: "tbl_dim", digits: 3, right: true)
+      varIcon(p, "drag_cikis_tire\(i)", 0x527C + i, x: 690 - 48, y: y - th / 2, vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
+    }
+  }
+  chromeControls(p, tab: 4)
+}
+saveJPEG(imageH(W, H, hBG) {
+  chromeStatic(14, title: "PERFORMANS")
+  gmetreArka()
+  modSegment(false)
+  button(620, 64, 160, 44, "ÇİZGİ KOY", small: true)
+  ctext("Hz", 750, 138, sf(11.5, "Semibold"), hTXT3)
+  ikiNokta(567, 196, 2.6, hTEXT)
+  ctext("TUR", 764, 172, sf(10.5, "Bold"), hTXT3, align: 2, kern: 1.2)
+  panel(430, 230, 350, 174)
+  for (k, s) in ["SON TUR", "EN İYİ TUR", "FARK"].enumerated() {
+    let y = 264 + F(k) * 40
+    ctext(s, 446, y, sf(12.5, "Semibold"), hTXT2, kern: 1)
+    if k < 2 { ikiNokta(654, y, 1.6, hTEXT) }
+    if k > 0 { fill(C, rr(440, y - 20, 330, 1, 0.5), 0x181C21) }
+  }
+  ctext("sn", 736, 344, sf(13), hTXT2)
+  ctext("uzun bas: turları ve çizgiyi sil", 446, 386, sf(11), hTXT3)
+}, "\(OUT)/32/14.png")
+do {
+  let p = 14
+  gmetreKontrol(p)
+  varIcon(p, "tur_durum", 0x5290, x: 428, y: 118, vmin: 1, vmax: 5, iconMin: turDurum0, iconMax: turDurum0 + 4)
+  artVar(p, "perf_hz", 0x5281, x: 746, y: 138 - digH("top_white") / 2, set: "top_white", digits: 2, right: true)
+  let sy = 196 - digH("spd_white") / 2, s0 = digitSets["spd_white"]!["icon0"] as! Int
+  artVar(p, "tur_anlik_dk", 0x5291, x: 562, y: sy, set: "spd_white", digits: 2, right: true)
+  varIcon(p, "tur_anlik_on", 0x5292, x: 572, y: sy, vmin: 0, vmax: 9, iconMin: s0, iconMax: s0 + 9)
+  artVar(p, "tur_anlik_sn", 0x5293, x: 596, y: sy, set: "spd_white", digits: 1, decimals: 2)
+  artVar(p, "tur_sayi", 0x5294, x: 764, y: 204 - digH("spd_white") / 2, set: "spd_white", digits: 3, right: true)
+  let th = digH("tbl_white"), t0 = digitSets["tbl_white"]!["icon0"] as! Int
+  for (k, b) in [0x5295, 0x5299].enumerated() {
+    let y = 264 + k * 40 - th / 2
+    artVar(p, "tur_zaman\(k)_dk", b, x: 650, y: y, set: "tbl_white", digits: 2, right: true)
+    varIcon(p, "tur_zaman\(k)_on", b + 1, x: 658, y: y, vmin: 0, vmax: 9, iconMin: t0, iconMax: t0 + 9)
+    artVar(p, "tur_zaman\(k)_sn", b + 2, x: 674, y: y, set: "tbl_white", digits: 1, decimals: 2)
+    varIcon(p, "tur_zaman\(k)_tire", b + 3, x: 682, y: y, vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
+  }
+  artVar(p, "tur_fark", 0x529D, x: 730, y: 344 - th / 2, set: "tbl_white", digits: 2, decimals: 2, signed: true, right: true, spName: "tur_fark_p14")
+  varIcon(p, "tur_fark_tire", 0x529E, x: 730 - 48, y: 344 - th / 2, vmin: 1, vmax: 1, iconMin: dashTbl, iconMax: dashTbl)
+  chromeControls(p, tab: 4)
+}
+
+// ===== SAYFA 15: BAGLANTI (WiFi guncelleme, hotspot, hava durumu, dis sensor, surum) =====
+let bagDurum0 = stateIcon("KAPALI", hTXT3, w: 200); _ = stateIcon("BAĞLANTI BEKLİYOR", hWARN, w: 200); _ = stateIcon("YÜKLENİYOR", hOK, w: 200)
+let hotDurum0 = stateIcon("AYARLANMADI", hTXT3, w: 240); _ = stateIcon("KAPALI", hTXT3, w: 240); _ = stateIcon("BAĞLANIYOR", hWARN, w: 240)
+_ = stateIcon("BAĞLI", hOK, w: 240); _ = stateIcon("BULUNAMADI", hDANGER, w: 240)
+let sensorDurum0 = stateIcon("YOK", hTXT3, w: 160); _ = stateIcon("VAR", hOK, w: 160)
+let bagKapak1 = addIcon(imageH(256, 64, hCARD) {})          // ag adi ve sifre gizli (guncelleme kapaliyken)
+let bagKapak2 = addIcon(imageH(96, 32, hCARD) {})           // yuzde / dakika gizli
+let BAG_SATIR: [(String, F, F)] = [("KABLOSUZ GÜNCELLEME", 64, 44), ("HOTSPOT (İNTERNET)", 248, 44), ("HAVA DURUMU (İNTERNETTEN)", 320, 44),
+                                   ("DIŞ SENSÖR (BME280)", 372, 44), ("YAZILIM SÜRÜMÜ", 424, 44)]
+defines["BAG_GUNC_Y"] = 64; defines["BAG_HAVA_Y"] = 320; defines["BAG_SATIR_H"] = 44
+saveJPEG(imageH(W, H, hBG) {
+  settingsStatic(5)
+  for (s, y, h) in BAG_SATIR {
+    panel(228, y, 552, h)
+    ctext(s, 244, y + h / 2, sf(13.5), hTEXT)
+  }
+  panel(228, 116, 552, 124)
+  for (k, s) in ["AĞ ADI", "ŞİFRE", "ADRES", "DURUM"].enumerated() { ctext(s, 244, 134 + F(k) * 28, sf(11.5, "Bold"), hTXT3, kern: 1.2) }
+  ctext("SIERRA-", 360, 134, sf(14, "Semibold"), hTEXT)
+  ctext("192.168.4.1", 360, 190, sf(14, "Semibold"), hTEXT)
+  ctext("%", 628, 218, sf(13), hTXT2)
+  ctext("dk önce", 600, 342, sf(12), hTXT2)
+  ctext("Hotspot adı ve şifresi: güncellemeyi aç, telefonla SIERRA ağına bağlan, 192.168.4.1 adresini aç.", 232, 304, sf(11), hTXT3)
+}, "\(OUT)/32/15.png")
+do {
+  let p = 15
+  let th = digH("tbl_white")
+  varIcon(p, "bag_gunc", 0x52C0, x: 712, y: 70, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1)
+  artVar(p, "bag_ag_no", 0x52C1, x: 360 + Int(textW("SIERRA-", sf(14, "Semibold")).rounded(.up)) + 2, y: 134 - th / 2, set: "tbl_white", digits: 4)
+  artVar(p, "bag_sifre", 0x52C2, x: 360, y: 162 - th / 2, set: "tbl_white", digits: 8, vpmode: 6)
+  varIcon(p, "bag_kapak", 0x52CC, x: 352, y: 118, vmin: 1, vmax: 1, iconMin: bagKapak1, iconMax: bagKapak1)
+  varIcon(p, "bag_durum", 0x52C4, x: 356, y: 202, vmin: 1, vmax: 3, iconMin: bagDurum0, iconMax: bagDurum0 + 2)
+  artVar(p, "bag_yuzde", 0x52C5, x: 624, y: 218 - th / 2, set: "tbl_white", digits: 3, right: true)
+  varIcon(p, "bag_yuzde_kapak", 0x52CB, x: 560, y: 202, vmin: 1, vmax: 1, iconMin: bagKapak2, iconMax: bagKapak2)
+  varIcon(p, "bag_hotspot", 0x52C6, x: 520, y: 254, vmin: 1, vmax: 5, iconMin: hotDurum0, iconMax: hotDurum0 + 4)
+  varIcon(p, "bag_hava", 0x52C7, x: 712, y: 326, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1)
+  artVar(p, "bag_hava_dk", 0x52C8, x: 594, y: 342 - th / 2, set: "tbl_white", digits: 3, right: true)
+  varIcon(p, "bag_hava_kapak", 0x52CD, x: 520, y: 326, vmin: 1, vmax: 1, iconMin: bagKapak2, iconMax: bagKapak2)
+  varIcon(p, "bag_sensor", 0x52C9, x: 520, y: 378, vmin: 1, vmax: 2, iconMin: sensorDurum0, iconMax: sensorDurum0 + 1)
+  artVar(p, "bag_surum", 0x52CA, x: 520, y: 446 - th / 2, set: "tbl_white", digits: 6, vpmode: 6)
 }
 
 // ---------------- kontroller.json ----------------

@@ -9,6 +9,10 @@
 //
 //  Gidilen yol SparkEcu'nun yakit sayaciyla birlikte tutulur
 //  (fuelAddKm): depo dolunca ikisi birlikte sifirlanir.
+//
+//  Her NAV-PVT bir GpsOrnek olarak baglanan fonksiyona da gider (performans
+//  olcer, G-metre, yolculuk). Hizli mod: yalniz GPS uydulari, 10 Hz
+//  (performans sayfasi acikken); normalde GPS + GLONASS, 5 Hz.
 // ════════════════════════════════════════════════════════════════
 
 #pragma once
@@ -41,3 +45,27 @@ struct GpsInfo {
 };
 
 void gpsGetInfo(GpsInfo &info);
+
+
+// Her cozum (5 ya da 10 Hz). Saat ve tarih UTC.
+struct GpsOrnek {
+  uint32_t iTOW;                 // GPS hafta ici zaman, ms
+  bool     fix;                  // gpsHasFix() kosulu: gecerli konum ve hiz
+  uint8_t  numSV;
+  float    hizMs, velN, velE;    // m/s
+  float    sAccMs;               // hiz dogrulugu, m/s
+  double   enlem, boylam;        // derece
+  float    yonDerece;            // hareket yonu (headMot), 0..360
+  float    rakimM;               // deniz seviyesinden, m
+  float    hAccM, vAccM;         // konum dogrulugu, m
+  bool     zamanGecerli;         // tarih ve saat gecerli
+  uint16_t yil;
+  uint8_t  ay, gun, saat, dakika, saniye;
+};
+
+typedef void (*GpsOrnekCb)(const GpsOrnek &o);
+void  gpsOrnekBagla(GpsOrnekCb cb);   // tek dinleyici; nullptr ile birakilir
+void  gpsHizliMod(bool hizli);        // true: yalniz GPS, 10 Hz
+bool  gpsHizliModda();
+float gpsOlcumHz();                   // son cozumler arasi gercek hiz (0: veri yok)
+bool  gpsSonOrnek(GpsOrnek &o);       // en son cozum (fix olmasa da); hic gelmediyse false

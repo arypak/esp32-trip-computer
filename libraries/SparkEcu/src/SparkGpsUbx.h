@@ -72,6 +72,40 @@ inline size_t ubxCfgNav5(uint8_t dynModel, uint8_t *out) {
 }
 
 
+// CFG-GNSS: hangi uydu sistemleri. glonass=true: GPS + SBAS + QZSS + GLONASS (fabrika ayari gibi, modul
+// iki sistemle 5 Hz'e kadar onerilir). glonass=false: yalniz GPS (+QZSS), 10 Hz icin (u-blox FW 3.01 notu:
+// tek sistemle 10 Hz). Galileo ve BeiDou hep kapali (flash'tan calisan M8N'de Galileo hizi 3 Hz'e dusurur).
+// Modul bu mesajdan sonra GNSS'i yeniden baslatir: konum birkac saniye gidebilir.
+inline size_t ubxCfgGnss(bool glonass, uint8_t *out) {
+  uint8_t p[4 + 7 * 8] = { 0 };
+  p[0] = 0;          // msgVer
+  p[1] = 0;          // numTrkChHw (salt okunur)
+  p[2] = 0xFF;       // numTrkChUse: hepsi
+  p[3] = 7;          // blok sayisi
+  //                       gnssId resTrk maxTrk acik  sigCfgMask
+  static const uint8_t B[7][5] = {
+    { 0, 8, 16, 1, 0x01 },    // GPS L1C/A
+    { 1, 1,  3, 1, 0x01 },    // SBAS (hizli modda kapali)
+    { 2, 0,  8, 0, 0x01 },    // Galileo
+    { 3, 0, 16, 0, 0x01 },    // BeiDou
+    { 4, 0,  8, 0, 0x01 },    // IMES
+    { 5, 0,  3, 1, 0x05 },    // QZSS L1C/A + L1SAIF
+    { 6, 8, 14, 1, 0x01 },    // GLONASS L1OF
+  };
+  for (uint8_t i = 0; i < 7; i++) {
+    uint8_t *b = p + 4 + i * 8;
+    bool acik = B[i][3];
+    if (B[i][0] == 6 || B[i][0] == 1) acik = glonass;
+    b[0] = B[i][0];
+    b[1] = acik ? B[i][1] : 0;
+    b[2] = B[i][2];
+    b[4] = acik ? 1 : 0;            // flags: bit0 enable
+    b[6] = B[i][4];                 // flags bit16..23: sigCfgMask
+  }
+  return ubxBuild(0x06, 0x3E, p, sizeof p, out);
+}
+
+
 // CFG-MSG: bu porttan cls/id mesajini her 'rate' cozumde bir gonder
 inline size_t ubxCfgMsg(uint8_t cls, uint8_t id, uint8_t rate, uint8_t *out) {
   uint8_t p[3] = { cls, id, rate };
@@ -169,7 +203,10 @@ struct UbxPvt {
   bool     fixOk;      // gnssFixOK bayragi
   uint8_t  numSV;      // cozumde kullanilan uydu
   int32_t  lon, lat;   // 1e-7 derece
+  int32_t  hMSL;       // deniz seviyesinden yukseklik, mm
   uint32_t hAcc;       // yatay konum dogrulugu, mm
+  uint32_t vAcc;       // dusey dogruluk, mm
+  int32_t  velN, velE; // kuzey / dogu hizi, mm/s
   int32_t  gSpeed;     // yer hizi, mm/s
   int32_t  headMot;    // hareket yonu, 1e-5 derece
   uint32_t sAcc;       // hiz dogrulugu, mm/s
@@ -200,7 +237,11 @@ inline bool ubxDecodePvt(const uint8_t *p, uint16_t len, UbxPvt &o) {
   o.numSV     = p[23];
   o.lon       = (int32_t)ubxU4(p + 24);
   o.lat       = (int32_t)ubxU4(p + 28);
+  o.hMSL      = (int32_t)ubxU4(p + 36);
   o.hAcc      = ubxU4(p + 40);
+  o.vAcc      = ubxU4(p + 44);
+  o.velN      = (int32_t)ubxU4(p + 48);
+  o.velE      = (int32_t)ubxU4(p + 52);
   o.gSpeed    = (int32_t)ubxU4(p + 60);
   o.headMot   = (int32_t)ubxU4(p + 64);
   o.sAcc      = ubxU4(p + 68);

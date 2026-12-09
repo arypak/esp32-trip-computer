@@ -10,10 +10,6 @@
 #define VP_AKU                    0x5002
 #define VP_AKUBOX                 0x5003
 #define VP_VITES_ISIGI            0x5004
-#define VP_SEKME_ALARM0           0x5005
-#define VP_SEKME_ALARM1           0x5006
-#define VP_SEKME_ALARM2           0x5007
-#define VP_SEKME_ALARM3           0x5008
 #define VP_UYDU                   0x5009
 #define VP_SAAT0                  0x500A
 #define VP_SAAT1                  0x500B
@@ -211,20 +207,142 @@
 #define VP_YAK_KART0_BIRIM        0x5188
 #define VP_YAK_KART1_BIRIM        0x5189
 #define VP_YAK_KART2_BIRIM        0x518A
+#define VP_YOL_KART0_BIRIM        0x518C
+#define VP_YOL_KART1_BIRIM        0x518D
+#define VP_YOL_KART2_BIRIM        0x518E
 #define VP_KART0_ETIKET           0x5190
 #define VP_HIZ_BIRIM              0x5194
 #define VP_GPS_BIRIM_M            0x5195
 #define VP_GPS_BIRIM_HIZ          0x5196
+#define VP_YOL_KART2_ETIKET       0x519E
 #define VP_KART0_PIK              0x51A0
 #define VP_KART1_PIK              0x51A1
 #define VP_KART2_PIK              0x51A2
 #define VP_HAR_KART0_PIK          0x51A4
 #define VP_HAR_KART1_PIK          0x51A5
 #define VP_HAR_KART2_PIK          0x51A6
+#define VP_YOL_KART1_PIK          0x51AD
 #define VP_LISTE_BIRIM1           0x51B1
 #define VP_LISTE_BIRIM2           0x51B2
 #define VP_LISTE_BIRIM3           0x51B3
 #define VP_LISTE_BIRIM6           0x51B6
+#define VP_SEKME_ALARM0           0x51C0
+#define VP_SEKME_ALARM1           0x51C1
+#define VP_SEKME_ALARM2           0x51C2
+#define VP_SEKME_ALARM3           0x51C3
+#define VP_SEKME_ALARM4           0x51C4
+#define VP_SEKME_ALARM5           0x51C5
+#define VP_YOL_KART0_DEGER        0x5201
+#define VP_YOL_KART1_DEGER        0x5205
+#define VP_YOL_KART1_TIRE         0x5207
+#define VP_YOL_KART2_KAPAK        0x5208
+#define VP_YOL_KART2_DEGER        0x5209
+#define VP_YOL_KART2_TIRE         0x520B
+#define VP_YON_HARF               0x5210
+#define VP_YON_DERECE             0x5211
+#define VP_YON_ISARET             0x5212
+#define VP_EV_ISARET              0x5213
+#define VP_YOL_SURE_SAAT          0x5214
+#define VP_YOL_SURE_DK0           0x5215
+#define VP_YOL_SURE_DK1           0x5216
+#define VP_YOL_ORT                0x5217
+#define VP_YOL_MAKS               0x5218
+#define VP_YOL_HIZ_BIRIM          0x5219
+#define VP_EV_MESAFE              0x521A
+#define VP_EV_BIRIM               0x521B
+#define VP_EV_IPUCU               0x521C
+#define VP_HAVA_IKON              0x521D
+#define VP_HAVA_KAYNAK            0x521E
+#define VP_HAVA_YAGIS             0x521F
+#define VP_HAVA_YAGIS_TIRE        0x5220
+#define VP_BASINC                 0x5221
+#define VP_BASINC_BIRIM           0x5222
+#define VP_BASINC_EGILIM          0x5223
+#define VP_BASINC_TIRE            0x5224
+#define VP_GUNES_DOGUS0           0x5225
+#define VP_GUNES_DOGUS1           0x5226
+#define VP_GUNES_DOGUS2           0x5227
+#define VP_GUNES_DOGUS3           0x5228
+#define VP_GUNES_BATIS0           0x5229
+#define VP_GUNES_BATIS1           0x522A
+#define VP_GUNES_BATIS2           0x522B
+#define VP_GUNES_BATIS3           0x522C
+#define VP_GUNES_TIRE             0x522D
+#define VP_HAVA_ALT               0x522E
+#define VP_YON_KAPAK              0x522F
+#define VP_G_NOKTA                0x5240
+#define VP_G_MAX_IVME             0x5241
+#define VP_G_MAX_FREN             0x5242
+#define VP_G_MAX_SOL              0x5243
+#define VP_G_MAX_SAG              0x5244
+#define VP_G_ANLIK                0x5245
+#define VP_DRAG_ETIKET0           0x5250
+#define VP_DRAG_ETIKET1           0x5251
+#define VP_DRAG_ETIKET2           0x5252
+#define VP_DRAG_ETIKET3           0x5253
+#define VP_DRAG_ETIKET4           0x5254
+#define VP_DRAG_SON0              0x5258
+#define VP_DRAG_SON1              0x5259
+#define VP_DRAG_SON2              0x525A
+#define VP_DRAG_SON3              0x525B
+#define VP_DRAG_SON4              0x525C
+#define VP_DRAG_SON_TIRE0         0x5260
+#define VP_DRAG_SON_TIRE1         0x5261
+#define VP_DRAG_SON_TIRE2         0x5262
+#define VP_DRAG_SON_TIRE3         0x5263
+#define VP_DRAG_SON_TIRE4         0x5264
+#define VP_DRAG_ENIYI0            0x5268
+#define VP_DRAG_ENIYI1            0x5269
+#define VP_DRAG_ENIYI2            0x526A
+#define VP_DRAG_ENIYI3            0x526B
+#define VP_DRAG_ENIYI4            0x526C
+#define VP_DRAG_ENIYI_TIRE0       0x5270
+#define VP_DRAG_ENIYI_TIRE1       0x5271
+#define VP_DRAG_ENIYI_TIRE2       0x5272
+#define VP_DRAG_ENIYI_TIRE3       0x5273
+#define VP_DRAG_ENIYI_TIRE4       0x5274
+#define VP_DRAG_CIKIS2            0x527A
+#define VP_DRAG_CIKIS3            0x527B
+#define VP_DRAG_CIKIS_TIRE2       0x527E
+#define VP_DRAG_CIKIS_TIRE3       0x527F
+#define VP_DRAG_DURUM             0x5280
+#define VP_PERF_HZ                0x5281
+#define VP_DRAG_SURE              0x5282
+#define VP_DRAG_HIZ               0x5283
+#define VP_DRAG_HIZ_BIRIM         0x5284
+#define VP_DRAG_ROLLOUT           0x5285
+#define VP_TUR_DURUM              0x5290
+#define VP_TUR_ANLIK_DK           0x5291
+#define VP_TUR_ANLIK_ON           0x5292
+#define VP_TUR_ANLIK_SN           0x5293
+#define VP_TUR_SAYI               0x5294
+#define VP_TUR_ZAMAN0_DK          0x5295
+#define VP_TUR_ZAMAN0_ON          0x5296
+#define VP_TUR_ZAMAN0_SN          0x5297
+#define VP_TUR_ZAMAN0_TIRE        0x5298
+#define VP_TUR_ZAMAN1_DK          0x5299
+#define VP_TUR_ZAMAN1_ON          0x529A
+#define VP_TUR_ZAMAN1_SN          0x529B
+#define VP_TUR_ZAMAN1_TIRE        0x529C
+#define VP_TUR_FARK               0x529D
+#define VP_TUR_FARK_TIRE          0x529E
+#define VP_BAG_GUNC               0x52C0
+#define VP_BAG_AG_NO              0x52C1
+#define VP_BAG_SIFRE              0x52C2
+#define VP_BAG_DURUM              0x52C4
+#define VP_BAG_YUZDE              0x52C5
+#define VP_BAG_HOTSPOT            0x52C6
+#define VP_BAG_HAVA               0x52C7
+#define VP_BAG_HAVA_DK            0x52C8
+#define VP_BAG_SENSOR             0x52C9
+#define VP_BAG_SURUM              0x52CA
+#define VP_BAG_YUZDE_KAPAK        0x52CB
+#define VP_BAG_KAPAK              0x52CC
+#define VP_BAG_HAVA_KAPAK         0x52CD
+#define VP_AYAR_GECE              0x52E0
+#define VP_AYAR_GECE_PARLAKLIK    0x52E1
+#define VP_AYAR_GECE_YUZDE        0x52E2
+#define VP_SES_ANAHTAR            0x52E8
 
 #define SP_RPM_P0                 0x7000
 #define SP_GAZ_CUBUK_P0           0x7010
@@ -297,19 +415,64 @@
 #define SP_DUZ_IPUCU0_P10         0x7440
 #define SP_DUZ_DEGER1_P10         0x7450
 #define SP_DUZ_IPUCU1_P10         0x7460
-#define ICON_CUBUK                1762
-#define ICON_GAZ                  1951
+#define SP_YOL_KART0_DEGER_P12    0x7470
+#define SP_YOL_KART1_DEGER_P12    0x7480
+#define SP_YOL_KART1_PIK_P12      0x7490
+#define SP_YOL_KART2_DEGER_P12    0x74A0
+#define SP_EV_ISARET_P12          0x74B0
+#define SP_YON_ISARET_P12         0x74C0
+#define SP_BASINC_P12             0x74D0
+#define SP_SAAT0_P12              0x74E0
+#define SP_SAAT1_P12              0x74F0
+#define SP_SAAT2_P12              0x7500
+#define SP_SAAT3_P12              0x7510
+#define SP_AKU_P12                0x7520
+#define SP_G_NOKTA_P13            0x7530
+#define SP_DRAG_SON0_P13          0x7540
+#define SP_DRAG_ENIYI0_P13        0x7550
+#define SP_DRAG_SON1_P13          0x7560
+#define SP_DRAG_ENIYI1_P13        0x7570
+#define SP_DRAG_SON2_P13          0x7580
+#define SP_DRAG_ENIYI2_P13        0x7590
+#define SP_DRAG_SON3_P13          0x75A0
+#define SP_DRAG_ENIYI3_P13        0x75B0
+#define SP_DRAG_SON4_P13          0x75C0
+#define SP_DRAG_ENIYI4_P13        0x75D0
+#define SP_SAAT0_P13              0x75E0
+#define SP_SAAT1_P13              0x75F0
+#define SP_SAAT2_P13              0x7600
+#define SP_SAAT3_P13              0x7610
+#define SP_AKU_P13                0x7620
+#define SP_G_NOKTA_P14            0x7630
+#define SP_TUR_FARK_P14           0x7640
+#define SP_SAAT0_P14              0x7650
+#define SP_SAAT1_P14              0x7660
+#define SP_SAAT2_P14              0x7670
+#define SP_SAAT3_P14              0x7680
+#define SP_AKU_P14                0x7690
+#define ICON_CUBUK                1828
+#define ICON_GAZ                  2017
 #define ICON_SKALA_RPM            0
 #define ALARM_SATIR_ADIM          48
 #define ALARM_SATIR_Y0            64
 #define AYAR_SB_ADIM              56
-#define AYAR_SB_N                 5
+#define AYAR_SB_N                 6
 #define AYAR_SB_Y0                68
+#define BAG_GUNC_Y                64
+#define BAG_HAVA_Y                320
+#define BAG_SATIR_H               44
 #define CUBUK_N                   27
 #define EKRAN_BIRIM_DX            278
 #define EKRAN_BIRIM_X0            228
-#define EKRAN_BIRIM_Y0            244
+#define EKRAN_BIRIM_Y0            380
+#define EKRAN_GBL_Y0              290
+#define EKRAN_GECE_H              52
+#define EKRAN_GECE_Y0             196
 #define GAZ_N                     17
+#define GMETRE_CX                 215
+#define GMETRE_CY                 238
+#define GMETRE_MAX_G100           120
+#define GMETRE_R                  136
 #define KARO_N                    21
 #define OZEL_NOKTA_DX             81
 #define OZEL_NOKTA_X0             252
@@ -319,11 +482,23 @@
 #define PALET_AMBER               4
 #define PALET_KIRMIZI             3
 #define PALET_N                   7
+#define PERF_MOD_H                44
+#define PERF_MOD_W                180
+#define PERF_MOD_X0               430
+#define PERF_MOD_Y0               64
+#define PERF_SAG_X0               620
+#define PERF_TABLO_Y0             230
+#define PERF_TABLO_Y1             404
+#define PUSULA_CX                 215
+#define PUSULA_CY                 234
+#define PUSULA_R                  136
 #define RENK_HAZIR_N              8
 #define RENK_KART_DX              186
 #define RENK_KART_DY              72
 #define RENK_KART_X0              226
 #define RENK_KART_Y0              200
+#define SEKME_N                   6
+#define SES_SATIR_Y               412
 #define SKALA_RED_ADIM            250
 #define SKALA_RED_MIN             4500
 #define SKALA_RPM_OFS0            0
@@ -349,16 +524,20 @@ static const DwinDigits DIG_MID_ACC3 = { 108, 48, { 24, 24, 24, 24, 24, 24, 24, 
 static const DwinDigits DIG_MID_ACC4 = { 120, 48, { 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 16 } };
 static const DwinDigits DIG_MID_ACC5 = { 132, 48, { 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 16 } };
 static const DwinDigits DIG_MID_ACC6 = { 144, 48, { 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 16 } };
+static const DwinDigits DIG_SMALL_BG = { 360, 16, { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } };
 static const DwinDigits DIG_SMALL_CARD = { 204, 16, { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } };
 static const DwinDigits DIG_SMALL_WHITE = { 192, 16, { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } };
 static const DwinDigits DIG_SPD_DANGER = { 60, 48, { 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 16 } };
 static const DwinDigits DIG_SPD_WARN = { 48, 48, { 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 16 } };
 static const DwinDigits DIG_SPD_WHITE = { 36, 48, { 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 16 } };
+static const DwinDigits DIG_TBL_DANGER = { 348, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
+static const DwinDigits DIG_TBL_DIM = { 324, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
+static const DwinDigits DIG_TBL_OK = { 336, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
 static const DwinDigits DIG_TBL_WHITE = { 300, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
 static const DwinDigits DIG_TBL_ZEBRA = { 312, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
 static const DwinDigits DIG_TOP_DIM = { 228, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
 static const DwinDigits DIG_TOP_WHITE = { 216, 32, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
-static const DwinDigits DIG_YUZDE_DIM = { 324, 24, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
+static const DwinDigits DIG_YUZDE_DIM = { 372, 24, { 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8 } };
 
 // Tablolar (arayuz.swift): yay karolari, hazir renk kombinasyonlari
 static const uint8_t KARO_DURUM_N[21] = { 5, 12, 11, 12, 8, 11, 10, 6, 13, 6, 11, 11, 11, 12, 5, 12, 9, 6, 4, 2, 6 };
