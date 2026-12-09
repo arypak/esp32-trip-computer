@@ -11,6 +11,7 @@
 #include <WiFiClientSecure.h>
 #include <Wire.h>
 #include "dwin_arayuz.h"
+#include "surum.h"
 
 // ============================================================
 // FORD SIERRA / SPARK CORE-8 R2  -  DWIN 4.3" SURUMU
@@ -993,12 +994,46 @@ void onEcuConnected() {
 // SETUP / LOOP
 // ============================================================
 
+static const char *resetSebebi() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:  return "guc verildi";
+    case ESP_RST_SW:       return "yazilim (OTA / restart)";
+    case ESP_RST_PANIC:    return "COKME";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      return "BEKCI (donma)";
+    case ESP_RST_BROWNOUT: return "VOLTAJ DUSTU";
+    case ESP_RST_DEEPSLEEP: return "uyku";
+    case ESP_RST_EXT:      return "reset pini";
+    case ESP_RST_USB:      return "USB";
+    default:               return "bilinmiyor";
+  }
+}
+
+// USB seri komutlari (masada): "gunc" guncelleme modunu acar, "surum" yazar
+static void seriKomut() {
+  static char satir[24];
+  static uint8_t n = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\r' || c == '\n') {
+      satir[n] = 0;
+      if (strcmp(satir, "gunc") == 0) guncellemeModu(true);
+      else if (strcmp(satir, "surum") == 0) Serial.printf("[surum] %d.%d.%d\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA);
+      n = 0;
+    } else if (n < sizeof satir - 1) {
+      satir[n++] = c;
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
   // Yerel USB seri (Super Mini): Mac portu okumazken printf donguyu saniyelerce kilitler
   Serial.setTxTimeoutMs(0);
 #endif
+  Serial.printf("[boot] surum %d.%d.%d, reset sebebi: %s\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA, resetSebebi());
 
   Dwin.begin(115200, SERIAL_8N1, DWIN_RX, DWIN_TX);
   ekranHazirBekle();
@@ -1047,6 +1082,7 @@ void loop() {
   }
 
   gpsPoll();
+  seriKomut();
   alarmsUpdate(now);
   olcumTakip();
   sesGuncelle(now);

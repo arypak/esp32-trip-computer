@@ -43,7 +43,7 @@ void sesGuncelle(unsigned long now) {
     bipKalan--;
     bipSonraki = now + bipSure + bipAra;
   }
-  if (sesAcik && alarmKirmiziSuruyor() && now - alarmTekrarMs >= 20000) {
+  if (sesAcik && alarmKirmiziSuruyor() && (long)(now - alarmTekrarMs) >= 20000) {   // damga now'dan yeni olabilir
     alarmTekrarMs = now;
     bipCal(2, 150, 120);
   }

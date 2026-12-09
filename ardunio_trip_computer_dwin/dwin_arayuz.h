@@ -335,10 +335,14 @@
 #define VP_BAG_HAVA               0x52C7
 #define VP_BAG_HAVA_DK            0x52C8
 #define VP_BAG_SENSOR             0x52C9
-#define VP_BAG_SURUM              0x52CA
 #define VP_BAG_KAPAK              0x52CC
 #define VP_BAG_HAVA_KAPAK         0x52CD
 #define VP_BAG_YUZDE_KAPAK        0x52CE
+#define VP_SURUM_ANA              0x52D0
+#define VP_SURUM_ALT              0x52D1
+#define VP_SURUM_YAMA             0x52D2
+#define VP_SURUM_NOKTA1           0x52D3
+#define VP_SURUM_NOKTA2           0x52D3
 #define VP_AYAR_GECE              0x52E0
 #define VP_AYAR_GECE_PARLAKLIK    0x52E1
 #define VP_AYAR_GECE_YUZDE        0x52E2
@@ -450,6 +454,11 @@
 #define SP_SAAT2_P14              0x7670
 #define SP_SAAT3_P14              0x7680
 #define SP_AKU_P14                0x7690
+#define SP_SURUM_ANA_P15          0x76A0
+#define SP_SURUM_ALT_P15          0x76B0
+#define SP_SURUM_YAMA_P15         0x76C0
+#define SP_SURUM_NOKTA1_P15       0x76D0
+#define SP_SURUM_NOKTA2_P15       0x76E0
 #define ICON_CUBUK                1828
 #define ICON_GAZ                  2017
 #define ICON_SKALA_RPM            0

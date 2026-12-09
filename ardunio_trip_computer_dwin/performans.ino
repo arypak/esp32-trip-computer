@@ -44,7 +44,7 @@ void perfGpsModu(unsigned long now) {
   // GPS sustuysa olcerlere saniyede bir gecersiz ornek: SparkPerf'in saati yok, kesintiyi ancak
   // yeni ornekle anlar (yoksa olcum OLCUYOR'da asili kalir)
   static unsigned long sessizMs = 0;
-  if (perfSonVar && now - perfSonMs > 1000 && now - sessizMs >= 1000) {
+  if (perfSonVar && (long)(now - perfSonMs) > 1000 && now - sessizMs >= 1000) {   // perfSonMs now'dan yeni olabilir
     sessizMs = now;
     PerfOrnek p = perfSon;
     p.gecerli = false;

@@ -29,6 +29,7 @@ Kullanıcıyla Türkçe konuş.
 - Kablosuz güncelleme: AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME açınca ESP `SIERRA-nnnn` ağı açar (şifre rastgele, NVS'te, ekranda yazar); Mac o ağa bağlanınca espota ile `192.168.4.1:3232`'ye yüklenir. Aynı ağda `http://192.168.4.1`: telefon hotspot adı/şifresi ve internetten hava durumu. Hava durumu ayrı FreeRTOS görevinde (çekirdek 0), 30 dk'da bir. Güncelleme modu ayarlı WiFi'ye de bağlanır (AP + STA): Mac ev WiFi'sinde kalıp `sierra.local`'a yükler (Mac'i ESP'nin ağına bağlamak interneti, dolayısıyla Claude'u keser).
 - WiFi ile yükleme: ESP yazılımı `dwin_arayuz/uretici/ota_yukle.sh <derleme_klasörü> [sierra.local]`; ekran dosyaları SD'siz `dwin_arayuz/uretici/wifi_yaz.py <üretim> [sierra.local]` (sadece değişen 32 KB bloklar, ~3 sn/blok; ekranda ne olduğunu `dwin_arayuz/.yuklenen` tutar, `kart_yaz.sh` de günceller). ESP blokları ekran RAM'ine (0x8000) sonra `0x00AA` ile flash'a yazar, sonunda `0x0004 = 55AA 5AA5` ile ekranı yeniden başlatır.
 - BME280 (isteğe bağlı): PCB'deki OLED soketi (SDA 8, SCL 9), 0x76/0x77; yoksa sıcaklık internetten.
+- Yazılım sürümü `ardunio_trip_computer_dwin/surum.h` (AYARLAR > BAĞLANTI ve web sayfası): her yüklemede `SURUM_YAMA`'yı artır. WiFi'den yüklenince ESP yeniden başlar, güncelleme modu 5 dk açık gelir; mod açıkken beklenmedik reset olursa da. Masada USB seriden `gunc` (modu aç) ve `surum`; seriye ham modda yaz (python termios), açılışta `[boot] reset sebebi` basar.
 - Bu ECU'ya geniş bant lambda sondası bağlanamıyor (kullanıcı teyit etti): ECU'nun lambda değeri sabit, anlamsız. HARİTA sayfası (eski adı KARIŞIM) canlı avans (ADV) gösteriyor, lambda alarmı yok. Kart adları TunerStudio/VEMS/OBD kısaltmaları: CLT, IAT, MAP, VE, INJ PW, INJ DUTY.
 
 ## Bu projede yaşanmış tuzaklar
@@ -42,6 +43,7 @@ Kullanıcıyla Türkçe konuş.
 - Sadece değişen dilimi çizen delta arc, AA kenarlarını biriktirip halkayı şişiriyordu; her güncellemede tam çiz.
 - Yeni çizim eskisinden dar bir alanı temizlerse kalıntı kalır ("NSOR YOK"). Sensör durumu değişince sayfa baştan çiziliyor.
 - ESP32-S3 yerel USB seri (`CDCOnBoot=cdc`, Super Mini gibi CH343'süz kartlar): Mac portu okumazken `Serial.printf` tampon dolunca bekler ve döngü saniyelerce donar (ölçüldü: 16 sn; DWIN demosunda "donup zıplama"). `setup()`'ta `Serial.setTxTimeoutMs(0)` şart. Port açıkken ölçüm yapmak bunu gizler.
+- DWIN sketch'inde döngü başında `now = millis()` alınır; aynı turda GPS geri çağrısı, web işleyicisi ya da alarm `millis()` ile damga atarsa damga `now`'dan büyük olur ve `now - damga` işaretsiz sarıp "süre doldu" der (2026-12-09: güncelleme modu açılır açılmaz kapanıyordu, performans ölçere her örnekten sonra sahte "GPS sustu" gidiyordu). Böyle damgalarla `(long)(now - damga)` karşılaştır ya da işleyiciden sonra `millis()` al.
 - `.ino`'da parametresi struct/enum olan fonksiyonun tipi ilk fonksiyondan önce tanımlanmalı; Arduino otomatik prototipleri oraya ekler, yoksa "does not name a type".
 
 ## Donanım ve araç durumu

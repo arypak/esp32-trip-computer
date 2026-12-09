@@ -177,7 +177,7 @@ void yolKaydet(unsigned long now) {
     uiPrefs.putBytes("konum", d, sizeof d);
     konumKayitli = true;
   }
-  if (konumVar && now - konumMs > 30000) { konumVar = false; rakimVar = false; }   // fix gitti
+  if (konumVar && (long)(now - konumMs) > 30000) { konumVar = false; rakimVar = false; }   // fix gitti (konumMs now'dan yeni olabilir)
 
   // Buzlanma: hangi sayfa acik olursa olsun bir kez bip (5 C'ye isinirsa yeniden kurulur)
   static unsigned long buzMs = 0;

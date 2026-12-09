@@ -13,7 +13,11 @@
 //      (kilavuz "0xAA 02 mode serial port update 32.ICL"). /ekran_bitti ekrani yeniden baslatir.
 //      0..103. bloklar (yazi tipi, sistem) yazilmaz; yanlis yazilirsa SD kartla geri donulur.
 //    Hotspot / ev WiFi'si ayarliysa ayni anda ona da baglanir (AP + STA): Mac internetten kopmadan
-//    sierra.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir.
+//    sierra.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir. WiFi'den yazilim yuklenince
+//    ESP32 yeniden baslar ve mod 5 dk acik kalir (NVS "gunc_sonra"); ekran dosyasi yazilinca da 5 dk.
+//    Arka arkaya yuklemede ayarlardan tekrar acmak gerekmez. Mod acikken ESP32 beklenmedik sekilde
+//    yeniden baslarsa (guc dususu, cokme) mod yine 5 dk acik doner (NVS "gunc_acik").
+//    Masada USB seri hattan "gunc" yazmak da modu acar (seriKomut, ana dosya).
 //  HAVA DURUMU: ayarliysa 30 dk'da bir (basarisizsa 5 dk) telefon
 //  hotspot'una baglanir, Open-Meteo'dan (hesap gerekmez) son konumun
 //  havasini ceker, baglantiyi keser. Konum 2 ondalikla (~1 km) gider.
@@ -28,6 +32,7 @@ static bool          guncAcik     = false;
 static unsigned long guncAcilisMs = 0;
 static volatile uint8_t otaYuzde  = 0;
 static volatile bool otaSuruyor   = false;
+static unsigned long guncSureMs   = 20UL * 60000;   // islem olmazsa kapanma suresi
 static uint16_t      apNo         = 0;
 static uint32_t      apSifre      = 0;
 static char          apAd[16];
@@ -48,15 +53,8 @@ static Bme280Kalib   bmeK;
 static unsigned long bmeSonMs = 0;
 
 
-// Derleme tarihi YYMMDD (AYARLAR > BAGLANTI > YAZILIM SURUMU; guncelleme tuttu mu bakmak icin)
-uint32_t surumNo() {
-  static const char *AY = "JanFebMarAprMayJunJulAugSepOctNovDec";
-  const char *d = __DATE__;                       // "Dec  9 2026"
-  int ay = 1;
-  for (int i = 0; i < 12; i++) if (strncmp(AY + i * 3, d, 3) == 0) ay = i + 1;
-  int gun = atoi(d + 4), yil = atoi(d + 7);
-  return (uint32_t)(yil % 100) * 10000 + ay * 100 + gun;
-}
+// "1.0.0" (surum.h)
+String surumYazi() { return String(SURUM_ANA) + "." + SURUM_ALT + "." + SURUM_YAMA; }
 
 
 // ---------------- OTA ekrani (durum sayfasi, mesaj 5 + cubuk) ----------------
@@ -81,7 +79,11 @@ static void otaIlerledi(unsigned int a, unsigned int b) {
   uint8_t y = b ? (uint8_t)((uint64_t)a * 100 / b) : 0;
   if (y != otaYuzde) { otaYuzde = y; otaEkran(y); }
 }
-static void otaBitti() { otaEkran(100); Serial.println("[ota] bitti, yeniden basliyor"); }
+static void otaBitti() {
+  otaEkran(100);
+  uiPrefs.putUChar("gunc_sonra", 1);       // yeniden baslayinca guncelleme modu 5 dk acik
+  Serial.println("[ota] bitti, yeniden basliyor");
+}
 static void otaHata(ota_error_t e) {
   otaSuruyor = false;
   Serial.printf("[ota] hata %u\n", (unsigned)e);
@@ -114,7 +116,7 @@ static void webAna() {
                "box-sizing:border-box;border-radius:8px;border:1px solid #333;background:#0b0d10;color:#eee}button{font-size:17px;"
                "padding:12px;width:100%;margin-top:14px;border:0;border-radius:8px;background:#e0262e;color:#fff;font-weight:600}"
                "p{color:#777;font-size:13px}</style></head><body><h2>Sierra yol bilgisayari</h2><div class=k>");
-  h += "Yazilim surumu: " + String(surumNo());
+  h += "Yazilim surumu: " + surumYazi();
   h += "<br>Hotspot: " + (wifiSsid[0] ? htmlKacis(wifiSsid) : String("ayarlanmadi"));
   h += String("<br>Hava durumu: ") + (havaAcik ? "acik" : "kapali");
   if (havaNet.gecerli && havaNetMs) h += "<br>Son hava: " + String(havaNet.sicaklikC, 1) + " C, " + String((millis() - havaNetMs) / 60000) + " dk once";
@@ -233,6 +235,8 @@ static void ekranGuncBitir() {
 static void ekranBitti() {
   web.send(200, "text/plain", "ok");
   ekranGuncBitir();
+  guncAcilisMs = millis();
+  guncSureMs = 5UL * 60000;               // ardindan yazilim da yuklenebilsin
 }
 
 
@@ -244,6 +248,8 @@ void guncellemeModu(bool ac) {
   if (ac == guncAcik) return;
   if (ac && havaMesgul) { bipCal(1, 400, 0); return; }   // hava cekiliyor: birkac sn sonra tekrar basilsin
   guncAcik = ac;
+  guncSureMs = 20UL * 60000;
+  uiPrefs.putUChar("gunc_acik", ac ? 1 : 0);
   if (ac) {
     char sifre[12];
     snprintf(sifre, sizeof sifre, "%08lu", (unsigned long)apSifre);
@@ -396,16 +402,25 @@ void baglantiBaslat() {
   WiFi.mode(WIFI_OFF);
   xTaskCreatePinnedToCore(havaGorevFn, "hava", 12288, nullptr, 1, &havaGorevi, 0);
   bmeBaslat();
-  Serial.printf("[wifi] hotspot %s, hava %s, surum %lu\n", wifiSsid[0] ? "ayarli" : "yok", havaAcik ? "acik" : "kapali",
-                (unsigned long)surumNo());
+  Serial.printf("[wifi] hotspot %s, hava %s, surum %s\n", wifiSsid[0] ? "ayarli" : "yok", havaAcik ? "acik" : "kapali",
+                surumYazi().c_str());
+  // WiFi'den yazilim yuklendiyse ya da mod acikken yeniden basladiysa: guncelleme modu 5 dk acik
+  bool sonra = uiPrefs.getUChar("gunc_sonra", 0) == 1, acikti = uiPrefs.getUChar("gunc_acik", 0) == 1;
+  if (sonra || acikti) {
+    uiPrefs.putUChar("gunc_sonra", 0);
+    guncellemeModu(true);
+    guncSureMs = 5UL * 60000;
+    Serial.printf("[wifi] %s: guncelleme modu 5 dk acik\n", sonra ? "yazilim yuklendi" : "mod acikken yeniden basladi");
+  }
 }
 
 void baglantiGuncelle(unsigned long now) {
   if (guncAcik) {
     ArduinoOTA.handle();
     web.handleClient();
+    now = millis();      // isleyiciler damgalari millis() ile atti; eski 'now' ile fark eksiye sarardi
     if (ekranGunc && now - ekranGuncMs > 60000) ekranGuncBitir();     // Mac yarida kaldi
-    if (!otaSuruyor && !ekranGunc && WiFi.softAPgetStationNum() == 0 && now - guncAcilisMs > 20UL * 60000) guncellemeModu(false);
+    if (!otaSuruyor && !ekranGunc && WiFi.softAPgetStationNum() == 0 && now - guncAcilisMs > guncSureMs) guncellemeModu(false);
     if (WiFi.softAPgetStationNum() > 0) guncAcilisMs = now;
     static bool staBagli = false;
     bool b = WiFi.status() == WL_CONNECTED;
@@ -453,5 +468,17 @@ void baglantiYaz() {
   yazD(VP_BAG_HAVA_KAPAK, var ? 0 : 1);
   yazD(VP_BAG_HAVA_DK, var ? (uint16_t)min<unsigned long>((millis() - havaNetMs) / 60000, 999) : 0);
   yazD(VP_BAG_SENSOR, bmeVar ? 2 : 1);
-  yaz32D(VP_BAG_SURUM, surumNo());
+
+  // Surum a.b.c: sayilar ve noktalar yan yana (SP+1 = x), hane sayisina gore
+  static const uint16_t S[3] = { SURUM_ANA, SURUM_ALT, SURUM_YAMA };
+  static const uint16_t SP_SAYI[3] = { SP_SURUM_ANA_P15, SP_SURUM_ALT_P15, SP_SURUM_YAMA_P15 };
+  static const uint16_t SP_NOKTA[2] = { SP_SURUM_NOKTA1_P15, SP_SURUM_NOKTA2_P15 };
+  int x = 520;
+  for (uint8_t k = 0; k < 3; k++) {
+    yazD(SP_SAYI[k] + 1, x);
+    yazD(VP_SURUM_ANA + k, S[k]);
+    x += (S[k] >= 100 ? 3 : S[k] >= 10 ? 2 : 1) * DIG_TBL_WHITE.w[0];
+    if (k < 2) { yazD(SP_NOKTA[k] + 1, x); x += DIG_TBL_WHITE.w[11]; }
+  }
+  yazD(VP_SURUM_NOKTA1, 1);
 }

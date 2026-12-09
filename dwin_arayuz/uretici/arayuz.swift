@@ -1963,7 +1963,15 @@ do {
   artVar(p, "bag_hava_dk", 0x52C8, x: 594, y: 342 - th / 2, set: "tbl_white", digits: 3, right: true)
   varIcon(p, "bag_hava_kapak", 0x52CD, x: 520, y: 326, vmin: 1, vmax: 1, iconMin: bagKapak2, iconMax: bagKapak2)
   varIcon(p, "bag_sensor", 0x52C9, x: 520, y: 378, vmin: 1, vmax: 2, iconMin: sensorDurum0, iconMax: sensorDurum0 + 1)
-  artVar(p, "bag_surum", 0x52CA, x: 520, y: 446 - th / 2, set: "tbl_white", digits: 6, vpmode: 6)   // 32 bit: 0x52CA-CB
+  // Surum a.b.c: uc sayi ve iki nokta; hane sayisi degisebildigi icin ESP32 parcalari SP+1 ile yan yana dizer
+  let nokta = (digitSets["tbl_white"]!["icon0"] as! Int) + 11
+  for (k, ad) in ["ana", "alt", "yama"].enumerated() {
+    artVar(p, "surum_\(ad)", 0x52D0 + k, x: 520 + k * 40, y: 446 - th / 2, set: "tbl_white", digits: 3, spName: "surum_\(ad)_p15")
+  }
+  for k in 1...2 {
+    varIcon(p, "surum_nokta\(k)", 0x52D3, x: 520 + k * 40 - 10, y: 446 - th / 2, vmin: 1, vmax: 1, iconMin: nokta, iconMax: nokta,
+            spName: "surum_nokta\(k)_p15")
+  }
 }
 
 // ---------------- kontroller.json ----------------
