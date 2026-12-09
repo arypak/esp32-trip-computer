@@ -157,12 +157,20 @@ static size_t        blokBoy = 0;
 static bool          blokTasma = false;
 static bool          ekranGunc = false;      // ekran dosyasi yaziliyor: sayfa bekcisi ve cizim dursun
 static unsigned long ekranGuncMs = 0;
+static unsigned long blokAlBasMs = 0;        // olcum: blogun WiFi'den gelmeye basladigi an
+
+// Seri hiz: gosterge 115200'de calisir; ekran dosyasi yazilirken 460800 (ekranin tam bolunen hizi,
+// 3225600 / 7). T5L 0x000C ile calisirken degisir (kilavuz s.50); ekranin ayar dosyasina dokunulmaz,
+// ekran yeniden baslayinca 115200'e doner (bitiste denetlenir, donmediyse geri cevrilir).
+static const uint32_t DWIN_NORMAL = 115200, DWIN_HIZLI = 460800;
+static uint32_t       dwinHiz = DWIN_NORMAL;
 
 bool ekranGuncellemede() { return ekranGunc; }
 
 static void blokAl() {
   HTTPUpload &u = web.upload();
   if (u.status == UPLOAD_FILE_START) {
+    blokAlBasMs = millis();
     blokBoy = 0;
     blokTasma = false;
     if (!blokTampon) blokTampon = (uint8_t *)malloc(32768);
@@ -173,59 +181,156 @@ static void blokAl() {
   }
 }
 
-// 32 KB'yi ekranin RAM'ine (0x8000..0xBFFF) 240 baytlik paketlerle, sonra flash bloguna (no: 32 KB blok)
-static bool ekranBlokYaz(uint16_t no, const uint8_t *d, size_t n) {
+// Ekrandan n kelime oku (0x83). Araya giren "OK" (5A A5 03 82 4F 4B) cevaplari atlanir.
+static bool dwinOku(uint16_t vp, uint8_t n, uint8_t *veri, uint16_t zamanAsimiMs) {
+  while (Dwin.available()) Dwin.read();
+  const uint8_t q[] = { 0x5A, 0xA5, 0x04, 0x83, (uint8_t)(vp >> 8), (uint8_t)(vp & 0xFF), n };
+  Dwin.write(q, sizeof q);
+  uint8_t bas[7];
+  size_t k = 0;
+  unsigned long t0 = millis();
+  while (k < 7 && millis() - t0 < zamanAsimiMs) {
+    if (!Dwin.available()) continue;
+    uint8_t c = Dwin.read();
+    if (k == 0 && c != 0x5A) continue;
+    if (k == 1 && c != 0xA5) { k = 0; continue; }
+    bas[k++] = c;
+    if (k == 4 && bas[3] != 0x83) k = 0;
+  }
+  if (k < 7 || bas[4] != (vp >> 8) || bas[5] != (vp & 0xFF) || bas[6] != n) return false;
+  size_t i = 0;
+  while (i < (size_t)n * 2 && millis() - t0 < zamanAsimiMs) if (Dwin.available()) veri[i++] = Dwin.read();
+  return i == (size_t)n * 2;
+}
+
+// Hat calisiyor mu: ekranin surum adresini (0x000F) sor
+static bool dwinCevapVerdi() {
+  uint8_t v[2];
+  for (int i = 0; i < 3; i++) if (dwinOku(0x000F, 1, v, 80)) return true;
+  return false;
+}
+
+// Seri hizi degistir. Ekran yeni hizda cevap vermezse ikisi de 115200'e doner (false).
+static bool dwinHizAyarla(uint32_t hiz) {
+  if (hiz == dwinHiz) return true;
+  const uint16_t w[2] = { 0x5A00, (uint16_t)(3225600UL / hiz) };      // D3=5A bir kez ayarla, CRC kapali; bolen
+  dwYaz(0x000C, w, 2);
+  Dwin.flush();
+  delay(30);
+  Dwin.updateBaudRate(hiz);
+  dwinHiz = hiz;
+  delay(30);
+  if (dwinCevapVerdi()) { Serial.printf("[ekran] seri hiz %lu\n", (unsigned long)hiz); return true; }
+  // Geri: ekran yeni hizda da olabilir, hic degismemis de; iki hizda da 115200 iste
+  const uint16_t g[2] = { 0x5A00, (uint16_t)(3225600UL / DWIN_NORMAL) };
+  dwYaz(0x000C, g, 2); Dwin.flush(); delay(30);
+  Dwin.updateBaudRate(DWIN_NORMAL);
+  dwinHiz = DWIN_NORMAL;
+  delay(30);
+  dwYaz(0x000C, g, 2); Dwin.flush(); delay(30);
+  Serial.printf("[ekran] %lu'de cevap yok, 115200'de devam (%s)\n", (unsigned long)hiz,
+                dwinCevapVerdi() ? "ekran cevap veriyor" : "EKRAN CEVAP VERMIYOR");
+  return false;
+}
+
+static uint8_t blokBayt(const uint8_t *d, size_t n, size_t i) { return i < n ? d[i] : 0xFF; }
+
+// 32 KB'yi ekranin RAM'ine (0x8000..0xBFFF), 240 baytlik paketlerle (kilavuz ornegi)
+static void ramYaz(const uint8_t *d, size_t n) {
   uint8_t f[6 + 240];
   for (size_t ofs = 0; ofs < 32768; ofs += 240) {
     size_t k = min((size_t)240, (size_t)32768 - ofs);
     uint16_t vp = 0x8000 + ofs / 2;
     f[0] = 0x5A; f[1] = 0xA5; f[2] = (uint8_t)(3 + k); f[3] = 0x82; f[4] = vp >> 8; f[5] = vp & 0xFF;
-    for (size_t i = 0; i < k; i++) f[6 + i] = (ofs + i < n) ? d[ofs + i] : 0xFF;
+    for (size_t i = 0; i < k; i++) f[6 + i] = blokBayt(d, n, ofs + i);
     Dwin.write(f, 6 + k);
     while (Dwin.available()) Dwin.read();     // "OK" cevaplari
   }
   Dwin.flush();
-  delay(10);
+  delay(5);
   while (Dwin.available()) Dwin.read();
-  uint16_t w[6] = { 0x5A02, no, 0x8000, 0x0014, 0, 0 };   // D11=5A yaz, D10=02 32 KB, blok, RAM adresi, 20 ms bekle
+}
+
+// RAM'den geri oku, gonderilenle karsilastir: hatta bozulan bayt flash'a gitmesin
+static bool ramDogrula(const uint8_t *d, size_t n) {
+  uint8_t g[240];
+  for (size_t ofs = 0; ofs < 32768; ofs += 240) {
+    size_t k = min((size_t)240, (size_t)32768 - ofs);
+    if (!dwinOku(0x8000 + ofs / 2, (uint8_t)(k / 2), g, 200)) return false;
+    for (size_t i = 0; i < k; i++) if (g[i] != blokBayt(d, n, ofs + i)) return false;
+  }
+  return true;
+}
+
+// RAM'deki 32 KB'yi flash bloguna yaz (0x00AA, mod 02), bitene kadar bekle (D11 5A -> 0)
+static bool flashYaz(uint16_t no) {
+  const uint16_t w[6] = { 0x5A02, no, 0x8000, 0x0014, 0, 0 };
   dwYaz(0x00AA, w, 6);
   unsigned long t0 = millis();
-  while (millis() - t0 < 4000) {               // bitince D11 sifirlanir (kilavuz: 5A02 -> 0002)
-    delay(25);
-    while (Dwin.available()) Dwin.read();
-    const uint8_t q[] = { 0x5A, 0xA5, 0x04, 0x83, 0x00, 0xAA, 0x01 };
-    Dwin.write(q, sizeof q);
-    uint8_t r[9];
-    int k = 0;
-    unsigned long t1 = millis();
-    while (millis() - t1 < 60 && k < 9) if (Dwin.available()) r[k++] = Dwin.read();
-    if (k == 9 && r[0] == 0x5A && r[1] == 0xA5 && r[3] == 0x83 && r[4] == 0x00 && r[5] == 0xAA && r[7] != 0x5A) return true;
+  uint8_t v[2];
+  while (millis() - t0 < 4000) {
+    delay(15);
+    if (dwinOku(0x00AA, 1, v, 80) && v[0] != 0x5A) return true;
   }
   return false;
 }
 
 static void blokBitti() {
+  unsigned long t0 = millis();
   long no = web.arg("no").toInt();
   long yuzde = constrain(web.arg("yuzde").toInt(), 0L, 100L);
   if (blokTasma || blokBoy == 0 || no < 104 || no > 511) { web.send(400, "text/plain", "gecersiz"); return; }
-  if (!ekranGunc) { ekranGunc = true; guncEkran(6, 0, true); Serial.println("[ekran] dosya yazimi basladi"); }
+  if (!ekranGunc) {
+    ekranGunc = true;
+    guncEkran(6, 0, true);
+    Serial.println("[ekran] dosya yazimi basladi");
+    dwinHizAyarla(DWIN_HIZLI);
+  }
   ekranGuncMs = millis();
   guncAcilisMs = ekranGuncMs;
-  bool ok = ekranBlokYaz((uint16_t)no, blokTampon, blokBoy);
+  bool ok = false;
+  unsigned long tRam = 0, tDog = 0, tFl = 0;
+  for (int deneme = 0; deneme < 3 && !ok; deneme++) {
+    if (deneme == 2 && dwinHiz != DWIN_NORMAL) dwinHizAyarla(DWIN_NORMAL);   // iki kez tutmadi: normal hizda
+    unsigned long a = millis();
+    ramYaz(blokTampon, blokBoy);
+    tRam = millis() - a;
+    a = millis();
+    bool d = ramDogrula(blokTampon, blokBoy);
+    tDog = millis() - a;
+    if (!d) { Serial.printf("[ekran] blok %ld dogrulanamadi (%lu baud), tekrar\n", no, (unsigned long)dwinHiz); continue; }
+    a = millis();
+    ok = flashYaz((uint16_t)no);
+    tFl = millis() - a;
+  }
   guncEkran(6, (uint8_t)yuzde, false);
-  if (!ok) Serial.printf("[ekran] blok %ld yazilamadi\n", no);
+  Serial.printf("[ekran] blok %ld %s: alma %lu, RAM %lu, dogrulama %lu, flash %lu, toplam %lu ms (%lu baud)\n", no,
+                ok ? "tamam" : "YAZILAMADI", t0 - blokAlBasMs, tRam, tDog, tFl, millis() - blokAlBasMs, (unsigned long)dwinHiz);
   web.send(ok ? 200 : 500, "text/plain", ok ? "ok" : "yazilamadi");
 }
 
-// Bitti (ya da 60 sn blok gelmedi): ekran yeniden baslar, sayfa bekcisi dogru sayfayi geri yazar
+// Bitti (ya da 60 sn blok gelmedi): ekran yeniden baslar (hizi 115200'e doner), sayfa bekcisi dogru sayfayi yazar
 static void ekranGuncBitir() {
   const uint16_t w[2] = { 0x55AA, 0x5AA5 };
   dwYaz(0x0004, w, 2);
+  Dwin.flush();
   ekranGunc = false;
   free(blokTampon);
   blokTampon = nullptr;
   delay(1500);
+  bool hizliydi = dwinHiz != DWIN_NORMAL;
+  if (hizliydi) { Dwin.updateBaudRate(DWIN_NORMAL); dwinHiz = DWIN_NORMAL; }
   ekranHazirBekle();
+  if (hizliydi) {
+    if (dwinCevapVerdi()) Serial.println("[ekran] yeniden baslayinca 115200'e dondu");
+    else {
+      Dwin.updateBaudRate(DWIN_HIZLI);
+      const uint16_t g[2] = { 0x5A00, (uint16_t)(3225600UL / DWIN_NORMAL) };
+      dwYaz(0x000C, g, 2); Dwin.flush(); delay(30);
+      Dwin.updateBaudRate(DWIN_NORMAL);
+      Serial.println(dwinCevapVerdi() ? "[ekran] hizli hizda kalmisti, 115200'e donduruldu" : "[ekran] CEVAP YOK: ekranin enerjisini kesip ver");
+    }
+  }
   backlightApply();
   ekranSayfasi = -1;
   sonSayfaSorMs = 0;

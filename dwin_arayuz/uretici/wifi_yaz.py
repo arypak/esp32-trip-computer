@@ -9,12 +9,14 @@ ESP32 guncelleme modunda olmali (AYARLAR > BAGLANTI > KABLOSUZ GUNCELLEME). Mac 
 
 <uretim>/DWIN_SET icindeki her dosya numarasindaki yere yazilir (N.ICL ve NNdosya.bin -> N x 256 KB).
 Dosyalar 32 KB bloklara bolunur; ekranda son yazilan kopyayla (dwin_arayuz/.yuklenen) ayni olan
-bloklar gonderilmez. ESP32 her blogu once ekranin RAM'ine, sonra T5L 0x00AA ile flash'a yazar
-(~3 sn / blok). Sonunda ekran yeniden baslar. Yazi tipi / sistem bolgesi (13'ten once) yazilmaz.
+bloklar gonderilmez. ESP32 her blogu once ekranin RAM'ine yazar (seri hat 460800; T5L 0x000C ile
+gecici, ekran yeniden baslayinca 115200'e doner), geri okuyup karsilastirir, sonra 0x00AA ile flash'a
+(~1,9 sn / blok olculdu: yazma 0,7, dogrulama 1,1). Sonunda ekran yeniden baslar. Yazi tipi / sistem bolgesi (13'ten once) yazilmaz.
 kart_yaz.sh de SD'ye yazinca .yuklenen'i gunceller: ikisi ayni kopyayi bilir.
 """
 import os
 import re
+import socket
 import sys
 import time
 import urllib.request
@@ -51,6 +53,15 @@ def main():
         del argv[i:i + 2]
     kaynak = os.path.join(argv[0], 'DWIN_SET')
     adres = argv[1] if len(argv) > 1 else 'sierra.local'
+    # Ad (sierra.local) bir kez cozulur: her istekte mDNS aramasi saniyeler suruyordu
+    if not re.match(r'^\d+\.\d+\.\d+\.\d+$', adres):
+        try:
+            ip = socket.gethostbyname(adres)
+        except OSError as e:
+            print('adres bulunamadi (%s): ESP32 guncelleme modunda mi?' % e)
+            sys.exit(3)
+        print('%s -> %s' % (adres, ip))
+        adres = ip
     os.makedirs(YUKLENEN, exist_ok=True)
 
     # Gonderilecek bloklar: (dosya, blok no, veri)
@@ -75,10 +86,11 @@ def main():
         print('degisen blok yok, ekran guncel')
         return
     print('%d blok (%d KB), %s -> %s, tahmini %.0f sn' % (len(is_listesi), len(is_listesi) * 32, ', '.join(dosyalar),
-                                                         adres, len(is_listesi) * 3.2))
+                                                         adres, len(is_listesi) * 2.0))
     t0 = time.time()
     for k, (ad, no, veri) in enumerate(is_listesi):
         yuzde = (k + 1) * 100 // len(is_listesi)
+        tb = time.time()
         for deneme in range(3):
             try:
                 if blok_gonder(adres, no, veri, yuzde):
@@ -89,7 +101,7 @@ def main():
         else:
             print('HATA: blok %d (%s) yazilamadi; ekran yarim kaldi. Tekrar calistir ya da SD kartla yukle.' % (no, ad))
             sys.exit(2)
-        print('\r  %3d%%  %s blok %d' % (yuzde, ad, no), end='', flush=True)
+        print('\r  %3d%%  %s blok %d  (%.1f sn)   ' % (yuzde, ad, no, time.time() - tb), end='', flush=True)
     print('\r  bitti: %d blok, %.0f sn' % (len(is_listesi), time.time() - t0))
     for ad in dosyalar:
         with open(os.path.join(kaynak, ad), 'rb') as f, open(os.path.join(YUKLENEN, ad), 'wb') as g:

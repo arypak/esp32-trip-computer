@@ -1035,6 +1035,7 @@ void setup() {
 #endif
   Serial.printf("[boot] surum %d.%d.%d, reset sebebi: %s\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA, resetSebebi());
 
+  Dwin.setRxBufferSize(1024);     // ekran dosyasi yazarken geri okunan 247 baytlik cevaplar
   Dwin.begin(115200, SERIAL_8N1, DWIN_RX, DWIN_TX);
   ekranHazirBekle();
 
