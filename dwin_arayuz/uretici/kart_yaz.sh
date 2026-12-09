@@ -12,5 +12,8 @@ for f in "$S"/*; do
   cmp "$f" "$K/$n"
 done
 for f in "$K"/._*; do [ -e "$f" ] && rm "$f" && echo "silindi: $f"; done
+# Ekranda artik bu dosyalar var: WiFi yazimi (wifi_yaz.py) sadece bunlardan farkli bloklari yollasin
+mkdir -p ../.yuklenen
+for f in "$S"/*; do COPYFILE_DISABLE=1 /bin/cp -X "$f" "../.yuklenen/$(basename "$f")"; done
 sync
 ls -la "$K"

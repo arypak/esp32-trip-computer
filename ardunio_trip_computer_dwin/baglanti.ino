@@ -8,7 +8,12 @@
 //      (ekranda YAZILIM GUNCELLENIYOR ve yuzde; bitince yeniden baslar).
 //    - Web sayfasi http://192.168.4.1: telefon hotspot adi / sifresi ve
 //      internetten hava durumu secimi.
-//    Kimse baglanmazsa 20 dk sonra kendiliginden kapanir.
+//    - Ekran dosyalari (SD kartsiz): Mac'teki uretici/wifi_yaz.py 32 KB bloklari /blok'a yollar; ESP32
+//      her blogu ekranin RAM'ine (0x8000, 137 x 240 bayt) yazar, sonra T5L 0x00AA ile flash'a
+//      (kilavuz "0xAA 02 mode serial port update 32.ICL"). /ekran_bitti ekrani yeniden baslatir.
+//      0..103. bloklar (yazi tipi, sistem) yazilmaz; yanlis yazilirsa SD kartla geri donulur.
+//    Hotspot / ev WiFi'si ayarliysa ayni anda ona da baglanir (AP + STA): Mac internetten kopmadan
+//    sierra.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir.
 //  HAVA DURUMU: ayarliysa 30 dk'da bir (basarisizsa 5 dk) telefon
 //  hotspot'una baglanir, Open-Meteo'dan (hesap gerekmez) son konumun
 //  havasini ceker, baglantiyi keser. Konum 2 ondalikla (~1 km) gider.
@@ -56,20 +61,22 @@ uint32_t surumNo() {
 
 // ---------------- OTA ekrani (durum sayfasi, mesaj 5 + cubuk) ----------------
 
-static void otaEkran(uint8_t y) {
-  if (y == 0) {
+// mesaj 5 YAZILIM GUNCELLENIYOR, 6 EKRAN GUNCELLENIYOR
+static void guncEkran(uint8_t mesaj, uint8_t y, bool ilk) {
+  if (ilk) {
     sayfaYap(PAGE_STATUS);
     uint16_t sahne[2] = { ACILIS_SOL_SON, ACILIS_SAG_SON };
     yazBlokD(VP_ACILIS_SOL, sahne, 2);
     yazD(VP_ACILIS_ROZET, ACILIS_ROZET_SON);
-    yazD(VP_DURUM_MESAJ, 5);
+    yazD(VP_DURUM_MESAJ, mesaj);
     yazD(VP_DEMO_IPUCU, 0);
   }
   yazD(VP_ACILIS_CUBUK, y);
   yazD(VP_ACILIS_YUZDE, y);
 }
+static void otaEkran(uint8_t y) { guncEkran(5, y, y == 0); }
 
-static void otaBasladi() { otaSuruyor = true; otaYuzde = 0; otaEkran(0); Serial.println("[ota] basladi"); }
+static void otaBasladi() { otaSuruyor = true; otaYuzde = 0; guncAcilisMs = millis(); otaEkran(0); Serial.println("[ota] basladi"); }
 static void otaIlerledi(unsigned int a, unsigned int b) {
   uint8_t y = b ? (uint8_t)((uint64_t)a * 100 / b) : 0;
   if (y != otaYuzde) { otaYuzde = y; otaEkran(y); }
@@ -111,7 +118,8 @@ static void webAna() {
   h += "<br>Hotspot: " + (wifiSsid[0] ? htmlKacis(wifiSsid) : String("ayarlanmadi"));
   h += String("<br>Hava durumu: ") + (havaAcik ? "acik" : "kapali");
   if (havaNet.gecerli && havaNetMs) h += "<br>Son hava: " + String(havaNet.sicaklikC, 1) + " C, " + String((millis() - havaNetMs) / 60000) + " dk once";
-  h += F("</div><form method=post action=/kaydet class=k><label>Telefon hotspot adi</label><input type=text name=ssid maxlength=32 value='");
+  if (WiFi.status() == WL_CONNECTED) h += "<br>WiFi'de: " + WiFi.localIP().toString() + " (sierra.local)";
+  h += F("</div><form method=post action=/kaydet class=k><label>WiFi adi (telefon hotspot'u ya da ev WiFi'si)</label><input type=text name=ssid maxlength=32 value='");
   h += htmlKacis(wifiSsid);
   h += F("'><label>Hotspot sifresi (bos birakirsan eskisi kalir)</label><input type=password name=sifre maxlength=64>"
          "<label><input type=checkbox name=hava value=1 ");
@@ -132,9 +140,99 @@ static void webKaydet() {
   uiPrefs.putUChar("hava", havaAcik ? 1 : 0);
   havaSonDenemeMs = 0;
   hotSon = 0;
+  guncAcilisMs = millis();
   web.sendHeader("Location", "/");
   web.send(303);
+  if (guncAcik && wifiSsid[0]) { WiFi.mode(WIFI_AP_STA); WiFi.begin(wifiSsid, wifiSifre); }   // hemen baglan
   Serial.printf("[wifi] hotspot '%s' kaydedildi, hava %s\n", wifiSsid, havaAcik ? "acik" : "kapali");
+}
+
+
+// ---------------- ekran dosyasi yazma (SD kartsiz, T5L 0x00AA) ----------------
+
+static uint8_t      *blokTampon = nullptr;    // 32 KB, ilk blokta ayrilir
+static size_t        blokBoy = 0;
+static bool          blokTasma = false;
+static bool          ekranGunc = false;      // ekran dosyasi yaziliyor: sayfa bekcisi ve cizim dursun
+static unsigned long ekranGuncMs = 0;
+
+bool ekranGuncellemede() { return ekranGunc; }
+
+static void blokAl() {
+  HTTPUpload &u = web.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    blokBoy = 0;
+    blokTasma = false;
+    if (!blokTampon) blokTampon = (uint8_t *)malloc(32768);
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (!blokTampon || blokBoy + u.currentSize > 32768) { blokTasma = true; return; }
+    memcpy(blokTampon + blokBoy, u.buf, u.currentSize);
+    blokBoy += u.currentSize;
+  }
+}
+
+// 32 KB'yi ekranin RAM'ine (0x8000..0xBFFF) 240 baytlik paketlerle, sonra flash bloguna (no: 32 KB blok)
+static bool ekranBlokYaz(uint16_t no, const uint8_t *d, size_t n) {
+  uint8_t f[6 + 240];
+  for (size_t ofs = 0; ofs < 32768; ofs += 240) {
+    size_t k = min((size_t)240, (size_t)32768 - ofs);
+    uint16_t vp = 0x8000 + ofs / 2;
+    f[0] = 0x5A; f[1] = 0xA5; f[2] = (uint8_t)(3 + k); f[3] = 0x82; f[4] = vp >> 8; f[5] = vp & 0xFF;
+    for (size_t i = 0; i < k; i++) f[6 + i] = (ofs + i < n) ? d[ofs + i] : 0xFF;
+    Dwin.write(f, 6 + k);
+    while (Dwin.available()) Dwin.read();     // "OK" cevaplari
+  }
+  Dwin.flush();
+  delay(10);
+  while (Dwin.available()) Dwin.read();
+  uint16_t w[6] = { 0x5A02, no, 0x8000, 0x0014, 0, 0 };   // D11=5A yaz, D10=02 32 KB, blok, RAM adresi, 20 ms bekle
+  dwYaz(0x00AA, w, 6);
+  unsigned long t0 = millis();
+  while (millis() - t0 < 4000) {               // bitince D11 sifirlanir (kilavuz: 5A02 -> 0002)
+    delay(25);
+    while (Dwin.available()) Dwin.read();
+    const uint8_t q[] = { 0x5A, 0xA5, 0x04, 0x83, 0x00, 0xAA, 0x01 };
+    Dwin.write(q, sizeof q);
+    uint8_t r[9];
+    int k = 0;
+    unsigned long t1 = millis();
+    while (millis() - t1 < 60 && k < 9) if (Dwin.available()) r[k++] = Dwin.read();
+    if (k == 9 && r[0] == 0x5A && r[1] == 0xA5 && r[3] == 0x83 && r[4] == 0x00 && r[5] == 0xAA && r[7] != 0x5A) return true;
+  }
+  return false;
+}
+
+static void blokBitti() {
+  long no = web.arg("no").toInt();
+  long yuzde = constrain(web.arg("yuzde").toInt(), 0L, 100L);
+  if (blokTasma || blokBoy == 0 || no < 104 || no > 511) { web.send(400, "text/plain", "gecersiz"); return; }
+  if (!ekranGunc) { ekranGunc = true; guncEkran(6, 0, true); Serial.println("[ekran] dosya yazimi basladi"); }
+  ekranGuncMs = millis();
+  guncAcilisMs = ekranGuncMs;
+  bool ok = ekranBlokYaz((uint16_t)no, blokTampon, blokBoy);
+  guncEkran(6, (uint8_t)yuzde, false);
+  if (!ok) Serial.printf("[ekran] blok %ld yazilamadi\n", no);
+  web.send(ok ? 200 : 500, "text/plain", ok ? "ok" : "yazilamadi");
+}
+
+// Bitti (ya da 60 sn blok gelmedi): ekran yeniden baslar, sayfa bekcisi dogru sayfayi geri yazar
+static void ekranGuncBitir() {
+  const uint16_t w[2] = { 0x55AA, 0x5AA5 };
+  dwYaz(0x0004, w, 2);
+  ekranGunc = false;
+  free(blokTampon);
+  blokTampon = nullptr;
+  delay(1500);
+  ekranHazirBekle();
+  backlightApply();
+  ekranSayfasi = -1;
+  sonSayfaSorMs = 0;
+  Serial.println("[ekran] dosyalar yazildi, ekran yeniden basladi");
+}
+
+static void ekranBitti() {
+  web.send(200, "text/plain", "ok");
+  ekranGuncBitir();
 }
 
 
@@ -149,8 +247,9 @@ void guncellemeModu(bool ac) {
   if (ac) {
     char sifre[12];
     snprintf(sifre, sizeof sifre, "%08lu", (unsigned long)apSifre);
-    WiFi.mode(WIFI_AP);
+    WiFi.mode(wifiSsid[0] ? WIFI_AP_STA : WIFI_AP);
     WiFi.softAP(apAd, sifre);
+    if (wifiSsid[0]) WiFi.begin(wifiSsid, wifiSifre);     // ayni anda ev WiFi'si / hotspot (Mac internetten kopmasin)
     ArduinoOTA.setHostname("sierra");
     ArduinoOTA.onStart(otaBasladi);
     ArduinoOTA.onProgress(otaIlerledi);
@@ -159,12 +258,16 @@ void guncellemeModu(bool ac) {
     ArduinoOTA.begin();
     web.on("/", HTTP_GET, webAna);
     web.on("/kaydet", HTTP_POST, webKaydet);
+    web.on("/blok", HTTP_POST, blokBitti, blokAl);
+    web.on("/ekran_bitti", HTTP_POST, ekranBitti);
     web.begin();
     guncAcilisMs = millis();
     Serial.printf("[wifi] guncelleme modu acik: %s, 192.168.4.1\n", apAd);
   } else {
+    if (ekranGunc) ekranGuncBitir();
     web.stop();
     ArduinoOTA.end();
+    WiFi.disconnect(true);
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_OFF);
     Serial.println("[wifi] guncelleme modu kapandi");
@@ -301,8 +404,15 @@ void baglantiGuncelle(unsigned long now) {
   if (guncAcik) {
     ArduinoOTA.handle();
     web.handleClient();
-    if (!otaSuruyor && WiFi.softAPgetStationNum() == 0 && now - guncAcilisMs > 20UL * 60000) guncellemeModu(false);
+    if (ekranGunc && now - ekranGuncMs > 60000) ekranGuncBitir();     // Mac yarida kaldi
+    if (!otaSuruyor && !ekranGunc && WiFi.softAPgetStationNum() == 0 && now - guncAcilisMs > 20UL * 60000) guncellemeModu(false);
     if (WiFi.softAPgetStationNum() > 0) guncAcilisMs = now;
+    static bool staBagli = false;
+    bool b = WiFi.status() == WL_CONNECTED;
+    if (b != staBagli) {
+      staBagli = b;
+      if (b) Serial.printf("[wifi] %s agina baglandi: %s (sierra.local)\n", wifiSsid, WiFi.localIP().toString().c_str());
+    }
   }
 
   if (havaHazir) {
@@ -336,7 +446,7 @@ void baglantiYaz() {
   yazD(VP_BAG_DURUM, !guncAcik ? 1 : otaSuruyor ? 3 : 2);
   yazD(VP_BAG_YUZDE_KAPAK, otaSuruyor ? 0 : 1);
   yazD(VP_BAG_YUZDE, otaYuzde);
-  uint8_t hd = !wifiSsid[0] ? 1 : !havaAcik ? 2 : hotSon == 4 ? 4 : hotSon == 5 ? 5 : 3;
+  uint8_t hd = !wifiSsid[0] ? 1 : (guncAcik && WiFi.status() == WL_CONNECTED) ? 4 : !havaAcik ? 2 : hotSon == 4 ? 4 : hotSon == 5 ? 5 : 3;
   yazD(VP_BAG_HOTSPOT, hd);
   yazD(VP_BAG_HAVA, havaAcik ? 1 : 0);
   bool var = havaNet.gecerli && havaNetMs != 0;

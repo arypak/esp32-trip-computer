@@ -9,3 +9,5 @@ ardunio_trip_computer_*/build/
 car_gauge_demo/build/
 # DWIN uretici ciktisi (uret.sh; PNG kareler, ICL dosyalari)
 dwin_arayuz/build/
+# Ekranda su an yazili kopyalar (wifi_yaz.py / kart_yaz.sh), derleme ciktisi
+dwin_arayuz/.yuklenen/

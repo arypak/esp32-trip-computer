@@ -190,6 +190,7 @@ static uint8_t tpDurum = 0;
 static uint16_t tpX = 0, tpY = 0;
 static bool tpYeni = false;
 static int16_t ekranSayfasi = -1;     // 0x0014 PIC_Now; ekran yeniden baslarsa beklenenden farkli cikar
+static unsigned long sonSayfaSorMs = 0;   // sayfa bekcisi son soru (ekran guncellemesinden sonra hemen sorulsun)
 
 static void dwDinle() {
   while (Dwin.available()) {
@@ -1052,6 +1053,8 @@ void loop() {
   geceGuncelle(now);
   perfGpsModu(now);
   baglantiGuncelle(now);
+  // Ekran dosyasi WiFi'den yaziliyor: cizim, dokunma ve sayfa bekcisi dursun (baglanti.ino)
+  if (ekranGuncellemede()) { delay(1); return; }
   yolKaydet(now);
   handleTouch(now);
 
@@ -1060,9 +1063,8 @@ void loop() {
   else if (uiState != UI_DASH && uiState != UI_SETTINGS) durumYaz();   // degisen yoksa komut gitmez
 
   // Ekran tek basina yeniden baslarsa (gevsek kablo, voltaj dususu) dogru sayfaya don
-  static unsigned long sonSayfaSor = 0;
-  if (now - sonSayfaSor >= 2000) {
-    sonSayfaSor = now;
+  if (now - sonSayfaSorMs >= 2000) {
+    sonSayfaSorMs = now;
     int16_t bekl = (uiState == UI_DASH) ? sayfaResmi(page) : (uiState == UI_SETTINGS) ? settingsPage() : PAGE_STATUS;
     if (ekranSayfasi >= 0 && ekranSayfasi != bekl) {
       Serial.printf("[ekran] sayfa %d bekleniyordu, %d gorunuyor: duzeltiliyor\n", bekl, ekranSayfasi);
