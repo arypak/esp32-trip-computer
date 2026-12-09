@@ -2,3 +2,10 @@
 .claude/hooks/.state/
 .claude/settings.local.json
 *.bak
+
+# Uretilen dosyalar (kaynak degil):
+# arduino-cli her derlemede sketch klasorune build/<fqbn>/ yaziyor (.elf, .map, .bin, sdkconfig; ~23 MB)
+ardunio_trip_computer_*/build/
+car_gauge_demo/build/
+# DWIN uretici ciktisi (uret.sh; PNG kareler, ICL dosyalari)
+dwin_arayuz/build/

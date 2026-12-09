@@ -62,7 +62,6 @@ if git -C "$PROJ" rev-parse --git-dir > /dev/null 2>&1; then
     SIZE=$(echo "$OUT" | grep -E "Sketch uses|Global variables" | sed 's/ of .*//')
     MSG=(-m "auto: derleme OK")
     [ -n "$SIZE" ] && MSG+=(-m "$SIZE")
-    MSG+=(-m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>")
     git -C "$PROJ" commit -q "${MSG[@]}" -- car_gauge_demo && COMMITTED=1
   fi
 fi
