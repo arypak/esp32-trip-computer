@@ -1,9 +1,0 @@
-#!/bin/sh
-# SparkHesap birim testleri: bilgisayarda derler ve calistirir.
-# Herhangi bir klasorden: libraries/SparkEcu/test/hesap_test.sh
-# Derleme ya da test hatasinda cikis kodu != 0. Ikili dosya $TMPDIR'e yazilir.
-set -e
-cd "$(dirname "$0")"
-OUT="${TMPDIR:-/tmp}/sparkecu_hesap_test"
-/usr/bin/clang++ -std=c++17 -O2 -Wall -Wextra -I../src hesap_test.cpp ../src/SparkHesap.cpp -o "$OUT"
-"$OUT"

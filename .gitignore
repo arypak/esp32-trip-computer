@@ -1,13 +1,16 @@
 .DS_Store
+.gstack/
 .claude/hooks/.state/
 .claude/settings.local.json
 *.bak
 
 # Uretilen dosyalar (kaynak degil):
 # arduino-cli her derlemede sketch klasorune build/<fqbn>/ yaziyor (.elf, .map, .bin, sdkconfig; ~23 MB)
-ardunio_trip_computer_*/build/
-car_gauge_demo/build/
+firmware/**/build/
 # DWIN uretici ciktisi (uret.sh; PNG kareler, ICL dosyalari)
-dwin_arayuz/build/
+display/build/
 # Ekranda su an yazili kopyalar (wifi_yaz.py / kart_yaz.sh), derleme ciktisi
-dwin_arayuz/.yuklenen/
+display/.yuklenen/
+
+# README'deki derleme komutunun ciktisi
+/build/

@@ -12,7 +12,7 @@
 set -u
 
 PROJ="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
-SKETCH="$PROJ/car_gauge_demo"
+SKETCH="$PROJ/firmware/legacy/car_gauge_demo"
 LIBS="$HOME/Documents/Arduino/libraries"
 LIB_SETUP="$LIBS/TFT_eSPI/User_Setup.h"
 CLI=/opt/homebrew/bin/arduino-cli          # hook ortamında PATH'te olmayabilir
@@ -57,12 +57,12 @@ fi
 
 # 4) Başarılı derleme → git kaydı. Sadece car_gauge_demo: derlenen şey o.
 if git -C "$PROJ" rev-parse --git-dir > /dev/null 2>&1; then
-  git -C "$PROJ" add car_gauge_demo
-  if ! git -C "$PROJ" diff --cached --quiet -- car_gauge_demo; then
+  git -C "$PROJ" add firmware/legacy/car_gauge_demo
+  if ! git -C "$PROJ" diff --cached --quiet -- firmware/legacy/car_gauge_demo; then
     SIZE=$(echo "$OUT" | grep -E "Sketch uses|Global variables" | sed 's/ of .*//')
     MSG=(-m "auto: derleme OK")
     [ -n "$SIZE" ] && MSG+=(-m "$SIZE")
-    git -C "$PROJ" commit -q "${MSG[@]}" -- car_gauge_demo && COMMITTED=1
+    git -C "$PROJ" commit -q "${MSG[@]}" -- firmware/legacy/car_gauge_demo && COMMITTED=1
   fi
 fi
 

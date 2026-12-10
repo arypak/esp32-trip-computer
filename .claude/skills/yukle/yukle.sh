@@ -5,7 +5,7 @@ set -u
 CLI=/opt/homebrew/bin/arduino-cli
 TIMEOUT=/opt/homebrew/bin/timeout
 PROJ="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../../.." && pwd)}"
-SKETCH="$PROJ/car_gauge_demo"
+SKETCH="$PROJ/firmware/legacy/car_gauge_demo"
 LIBS="$HOME/Documents/Arduino/libraries"
 PORT="${1:-}"
 SURE="${2:-15}"

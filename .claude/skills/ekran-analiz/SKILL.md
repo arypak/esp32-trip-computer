@@ -38,5 +38,5 @@ Aynı sayfanın ardışık karelerini karşılaştır — tek fotoğraf pırılt
 
 ## 4. Raporla
 
-Her bulgu için: hangi kare ya da fotoğraf, ne görülüyor, `car_gauge_demo.ino` içinde muhtemel
+Her bulgu için: hangi kare ya da fotoğraf, ne görülüyor, `firmware/legacy/car_gauge_demo/car_gauge_demo.ino` içinde muhtemel
 fonksiyon ve koordinat. Net görülmeyen bulguyu kesinmiş gibi yazma; hangi karede belirsiz olduğunu söyle.
