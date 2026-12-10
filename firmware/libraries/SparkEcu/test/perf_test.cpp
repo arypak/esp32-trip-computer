@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // ================================================================
 //  perf_test - SparkPerf masaustu testi
 //

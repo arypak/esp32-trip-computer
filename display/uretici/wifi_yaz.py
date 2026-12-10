@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Ekran dosyalarini WiFi ile yazar (SD kartsiz).
 
 Kullanim: python3 wifi_yaz.py <uretim_klasoru> [adres] [--zorla DOSYA]   adres varsayilan: sierra.local

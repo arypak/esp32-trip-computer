@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // DGUS ilk deneme: ekrandaki "SAYAC" kutusuna artan sayi yazar, "DOKUN" butonunu dinler.
 // Ekranda (DGUS Tool):
 //   Data Variable  : VP 0x5000, 2 bayt tam sayi, 5 hane, ondalik 0

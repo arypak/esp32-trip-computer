@@ -1,4 +1,8 @@
 #!/bin/sh
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # <uretim klasoru, varsayilan build>/DWIN_SET icindeki dosyalari SD karttaki DWIN_SET'e yazar, dogrular ve macOS'un
 # urettigi ._* dosyalarini siler (kullanici kalici izin verdi; baska bir sey silinmez).
 set -e

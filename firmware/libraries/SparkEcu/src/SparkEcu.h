@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // ════════════════════════════════════════════════════════════════
 //  SparkEcu · Spark Core-8 R2 (VEMS 1.2.11) ile USB haberlesmesi
 //

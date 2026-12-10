@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """v2 arayuz sayfalarini uretilmis parcalardan ekrandaki gibi birlestirir (ornek degerlerle).
 
 Kullanim: python3 onizle2.py <uretim_klasoru> <cikis_klasoru>

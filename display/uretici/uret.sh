@@ -1,4 +1,8 @@
 #!/bin/sh
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # DWIN arayuzunu bastan uretir: resimler -> DWIN_SET + ESP32 basligi
 set -e
 cd "$(dirname "$0")"

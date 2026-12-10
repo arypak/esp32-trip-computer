@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Sierra yol bilgisayari: DWIN acilis animasyonu (sayfa 4).
 //
 // Sapphire Cosworth (Radiant Red; tamponlar, kapi alti, spoiler siyah; krom egzoz; RPF1 jant)

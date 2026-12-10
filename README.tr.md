@@ -101,7 +101,7 @@ kendi sorumluluğunuzdadır; lisansta da yazdığı gibi hiçbir garanti verilme
 
 ## Lisans
 
-Bu depodaki her şey (yazılım, ekran üreticisi, kart ve kutu tasarımı, belgeler) [GNU GPL v3](LICENSE) ile lisanslıdır.
+Bu depodaki her şey (yazılım, ekran üreticisi, kart ve kutu tasarımı, belgeler) [GNU GPL v3](LICENSE) (ya da sonraki sürümü) ile lisanslıdır.
 Kullanabilir, değiştirebilir ve dağıtabilirsiniz. Değiştirilmiş hali dağıtırsanız kaynağını da aynı lisansla açmanız ve bu
 projenin adını korumanız gerekir.
 

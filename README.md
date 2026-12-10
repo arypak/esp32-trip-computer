@@ -109,7 +109,7 @@ Use it at your own risk; as the license says, it comes with no warranty.
 ## License
 
 Everything in this repository (firmware, display generator, PCB and enclosure designs, documentation) is licensed under the
-[GNU GPL v3](LICENSE). You may use, modify and share it. If you distribute it or a modified version, you must keep the
+[GNU GPL v3 or later](LICENSE). You may use, modify and share it. If you distribute it or a modified version, you must keep the
 copyright notice and release the source under the same license.
 
 © 2026 Arda

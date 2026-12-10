@@ -1,4 +1,8 @@
 #!/bin/sh
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # ESP32 yazilimini WiFi ile yukler (USB kablosuz) ve yeni surumun actigini kontrol eder.
 # Kullanim: ./ota_yukle.sh <derleme_klasoru> [adres] [--onay]        adres varsayilan: sierra.local
 # ESP32 guncelleme modunda olmali (AYARLAR > BAGLANTI > KABLOSUZ GUNCELLEME). Derleme klasoru

@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Yeni arayuz taslagi (v2): 800x480 sayfa maketleri, ornek degerlerle.
 // Kullanim: swift tasarim2.swift <cikis_klasoru>
 // DWIN kisiti gozetildi: degisen rakamlarin arkasi duz renk; yaylar ve cubuklar kare kare ikon olabilir.

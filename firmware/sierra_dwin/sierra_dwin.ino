@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <Arduino.h>
 #include <SparkEcu.h>
 #include <SparkGps.h>
@@ -1084,6 +1088,7 @@ void setup() {
   // Yerel USB seri (Super Mini): Mac portu okumazken printf donguyu saniyelerce kilitler
   Serial.setTxTimeoutMs(0);
 #endif
+  Serial.println("[boot] Sierra Trip Computer (C) 2026 Arda, GPL-3.0-or-later, github.com/arypak/sierra-trip-computer");
   Serial.printf("[boot] surum %d.%d.%d, reset sebebi: %s\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA, resetSebebi());
 
   Dwin.setRxBufferSize(1024);     // ekran dosyasi yazarken geri okunan 247 baytlik cevaplar

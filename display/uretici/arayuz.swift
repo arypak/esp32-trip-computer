@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Sierra yol bilgisayari: DWIN DMG80480C043_01WTC arayuzu (800x480), tasarim v2.
 //
 // Resimleri cizer (arka planlar ve ikonlar) ve her sayfanin kontrollerini kontroller.json'a yazar.
@@ -1139,6 +1143,7 @@ func settingsStatic(_ active: Int, title: String = "AYARLAR") {
     g(C, SB_X + 16, y + 12, act ? hTEXT : hTABOFF)
     ctext(name, SB_X + 52, y + SB_H / 2, sf(13.5, act ? "Bold" : "Semibold"), act ? hTEXT : hTXT2, kern: 1.4)
   }
+  ctext("© 2026 Arda · GPL-3.0", SB_X + 16, 466, sf(11), hTXT3, kern: 0.6)   // telif ve lisans (README, LICENSE)
   C.saveGState(); C.addRect(CGRect(x: 212, y: 64, width: 1, height: 400)); C.clip()
   C.drawLinearGradient(grad([(0, 0x2A3038, 0), (0.2, 0x2A3038, 1), (0.8, 0x2A3038, 1), (1, 0x2A3038, 0)]),
                        start: CGPoint(x: 0, y: 64), end: CGPoint(x: 0, y: 464), options: [])

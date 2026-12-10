@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // ════════════════════════════════════════════════════════════════
 //  BAGLANTI (AYARLAR > BAGLANTI, ekran resmi 15)
 //
@@ -135,7 +139,10 @@ static void webAna() {
   if (havaAcik) h += "checked";
   h += F("> Internetten hava durumu (yaklasik konum Open-Meteo'ya gider)</label><button>Kaydet</button></form>"
          "<p><a href='/kayit' style='color:#4a9eff'>Surus kayitlari</a></p>"
-         "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p></body></html>");
+         "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p>"
+         "<p>Sierra Trip Computer &copy; 2026 Arda. GNU GPL v3 (ya da sonraki surumu) ile lisanslidir: kopyalayabilir, "
+         "degistirebilir ve dagitabilirsin; hicbir garanti verilmez. Kaynak kod ve lisans metni: "
+         "<a href='https://github.com/arypak/sierra-trip-computer' style='color:#4a9eff'>github.com/arypak/sierra-trip-computer</a></p></body></html>");
   web.send(200, "text/html; charset=utf-8", h);
 }
 

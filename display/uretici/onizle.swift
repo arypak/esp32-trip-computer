@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // DWIN sayfasini Mac'te taklit eder: arka plan + kontroller (14ShowFile sirasiyla) + ornek VP degerleri.
 // Kullanim: swift onizle.swift <build_klasoru> <sayfa> <cikis.png> [VP=deger ...]  (VP onaltilik, deger ondalik)
 // Sanatsal degisken: bastaki sifirlar gosterilmez varsayildi (donanimda dogrulanacak).

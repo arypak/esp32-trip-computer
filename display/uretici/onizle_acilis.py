@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Acilis animasyonunu ekranda gorunecegi gibi videoya cevirir (50 kare/sn, 800x480).
 
 Kullanim: python3 onizle_acilis.py <uretim_klasoru> <cikis.mp4>

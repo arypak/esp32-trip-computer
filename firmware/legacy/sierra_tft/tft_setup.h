@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // ════════════════════════════════════════════════════════════════
 //  TFT_eSPI ayari · ESP32-S3 N16R8 + 2.8" ILI9341 (+ XPT2046)
 //

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# Copyright (C) 2026 Arda
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """arayuz.swift ciktisindan DWIN_SET klasoru ve ESP32 basligi uretir.
 
 Kullanim: python3 paketle.py <build_klasoru> <DWIN_SET_cikis> <baslik.h>
@@ -145,7 +149,8 @@ def yaz14(sayfalar, yol):
 
 
 def baslik(j, yol):
-    L = ['// paketle.py tarafindan uretildi; elle degistirme.', '#pragma once', '#include <stdint.h>', '']
+    L = ['// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer', '// Copyright (C) 2026 Arda', '// SPDX-License-Identifier: GPL-3.0-or-later', '',
+         '// paketle.py tarafindan uretildi; elle degistirme.', '#pragma once', '#include <stdint.h>', '']
     L.append('#define DWIN_ICON_LIB  40')
     L.append('#define DWIN_ARC_N     %d' % j['arc_n'])
     L.append('')

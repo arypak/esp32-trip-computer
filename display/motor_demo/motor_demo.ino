@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // DWIN arayuz demosu (4 sayfa): ECU olmadan sahte degerlerle MOTOR, HARITA, YAKIT, DURUM.
 // Ibre, rakamlar, kartlar, alarm renkleri, vites isigi, saat/GPS, sekmeye dokununca sayfa degisir.
 // Ekrandaki dosyalar: display/build/DWIN_SET (uretici/uret.sh). Baslik: dwin_arayuz.h

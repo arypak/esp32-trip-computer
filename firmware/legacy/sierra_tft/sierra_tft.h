@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Sierra Sapphire RS Cosworth yan silueti, 2.8" TFT acilis animasyonu icin.
 // Kaynak: kullanicinin gonderdigi blueprint'in yan gorunumu. Camlar, arka cam
 // bandi, kapi cizgileri/kollari, ayna ve kanat dahil; tekerlek yerleri bos.

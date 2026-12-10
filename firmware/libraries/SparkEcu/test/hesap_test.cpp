@@ -1,3 +1,7 @@
+// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// Copyright (C) 2026 Arda
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // ════════════════════════════════════════════════════════════════
 //  SparkHesap birim testleri (bilgisayarda): ./hesap_test.sh
 //  Hata varsa cikis kodu 1.
