@@ -1030,16 +1030,27 @@ let linkDot0 = addIcon(imageH(16, 16, hCARD) { fill(C, circ(8, 8, 5), hDANGER) }
 _ = addIcon(imageH(16, 16, hCARD) { glow(sigma: 3, alpha: 0.9) { g in fill(g, circ(8, 8, 5), hOK) }; fill(C, circ(8, 8, 5), hOK) })
 let tblRows: [(String, String, Int, Int)] = [("TPS HAM", "", 0, 0x5050), ("VE", "%", 0, 0x5051), ("EGO", "%", 0, 0x5052), ("ISINMA", "%", 0, 0x5053),
                                            ("AVANS", "°", 1, 0x5054), ("BARO", "%", 1, 0x5055), ("GAMMA", "%", 1, 0x5056)]
-func tblY(_ i: Int) -> F { 104 + F(i) * 44 }
+func tblY(_ i: Int) -> F { 140 + F(i) * 38 }
+// ECU | SISTEM secimi (resim 3 ve 17; PERFORMANS'taki DRAG | TUR gibi)
+func durumSegment(_ ecu: Bool) {
+  let x: F = 404, y: F = 64, w: F = 376, h: F = 44
+  fill(C, rr(x, y, w, h, 12), hCARD); stroke(C, rr(x + 0.5, y + 0.5, w - 1, h - 1, 11.5), hEDGE, 1)
+  let sx = ecu ? x + 3 : x + w / 2
+  fill(C, rr(sx, y + 3, w / 2 - 3, h - 6, 9), hTEXT)
+  ctext("ECU", x + w / 4 + 1, y + h / 2, sf(13, "Bold"), ecu ? 0x0A0C0E : hTXT2, align: 1, kern: 1.4)
+  ctext("SİSTEM", x + 3 * w / 4 - 1, y + h / 2, sf(13, "Bold"), ecu ? hTXT2 : 0x0A0C0E, align: 1, kern: 1.4)
+}
+defines["DURUM_MOD_X0"] = 404; defines["DURUM_MOD_Y0"] = 64; defines["DURUM_MOD_W"] = 376; defines["DURUM_MOD_H"] = 44
 saveJPEG(imageH(W, H, hBG) {
   chromeStatic(3, title: "DURUM")
+  durumSegment(true)
   fill(C, rr(24, 232, 364, 164, 16), hCARD); stroke(C, rr(24.5, 232.5, 363, 163, 15.5), hEDGE, 1)
   ctext("ECU BAĞLANTISI", 44, 258, sf(13), hTXT2, kern: 1.8)
   for (k, l) in ["PAKET", "KAYIP", "ARTIK"].enumerated() { ctext(l, 44 + F(k) * 112, 350, sf(11.5), hTXT3, kern: 1.6) }
   ctext("ECU 10 paket/sn yollar", 44, 376, sf(12), hTXT3)
-  fill(C, rr(404, 66, 376, 330, 16), hCARD); stroke(C, rr(404.5, 66.5, 375, 329, 15.5), hEDGE, 1)
+  fill(C, rr(404, 116, 376, 288, 16), hCARD); stroke(C, rr(404.5, 116.5, 375, 287, 15.5), hEDGE, 1)
   for (i, r) in tblRows.enumerated() {
-    if i % 2 == 1 { fill(C, rr(412, tblY(i) - 20, 360, 40, 8), 0x11151A) }
+    if i % 2 == 1 { fill(C, rr(412, tblY(i) - 18, 360, 36, 8), 0x11151A) }
     ctext(r.0, 430, tblY(i), sf(13.5), hTXT2, kern: 1.4)
     if !r.1.isEmpty { ctext(r.1, 742, tblY(i) + 1, sf(13), hTXT2) }
   }
@@ -2013,6 +2024,64 @@ do {
   artVar(p, "kayit_adet", 0x52F5, x: 402, y: 190 - th / 2, set: "tbl_white", digits: 4, right: true)
   artVar(p, "kayit_doluluk", 0x52F6, x: 398, y: 218 - th / 2, set: "tbl_white", digits: 3, right: true)
   artVar(p, "kayit_bos_saat", 0x52F7, x: 602, y: 218 - th / 2, set: "tbl_white", digits: 3, decimals: 1, right: true)
+}
+
+// ===== SAYFA 17: DURUM > SISTEM (kart ilk calistirilirken ve arizada: neyin calistigi tek bakista) =====
+let sisYazilim0 = stateIcon("ÇALIŞIYOR", hOK, w: 328); _ = stateIcon("YENİ SÜRÜM DENENİYOR", hWARN, w: 328)
+_ = stateIcon("SON GÜNCELLEME GERİ ALINDI", hDANGER, w: 328)
+let sisReset0 = stateIcon("GÜÇ VERİLDİ", hOK, w: 328)
+for (s, c) in [("YENİDEN BAŞLATILDI", hOK), ("ÇÖKME", hDANGER), ("DONMA (BEKÇİ)", hDANGER), ("VOLTAJ DÜŞTÜ", hDANGER), ("DİĞER", hTXT2)] {
+  _ = stateIcon(s, c, w: 328)
+}
+let sisEcu0 = stateIcon("USB HOST AÇILAMADI", hDANGER, w: 328)
+for (s, c) in [("CORE-8 BEKLENİYOR", hWARN), ("BAĞLI · VERİ YOK", hWARN), ("BAĞLI · VERİ GELİYOR", hOK), ("DEMO", hTXT2),
+               ("MASA SÜRÜMÜ (ECU YOK)", hTXT2)] { _ = stateIcon(s, c, w: 328) }
+let sisGps0 = stateIcon("MODÜL CEVAP VERMİYOR", hDANGER, w: 248)
+for (s, c) in [("UYDU ARANIYOR", hWARN), ("SADECE SAAT", hWARN), ("KONUM VAR", hOK)] { _ = stateIcon(s, c, w: 248) }
+let sisWifi0 = stateIcon("KAPALI", hTXT2, w: 328); _ = stateIcon("GÜNCELLEME MODU AÇIK", hWARN, w: 328); _ = stateIcon("AĞA BAĞLI", hOK, w: 328)
+let sisHafiza0 = stateIcon("HAZIRLANIYOR", hWARN, w: 192); _ = stateIcon("HAZIR", hOK, w: 192); _ = stateIcon("YOK", hDANGER, w: 192)
+let sisDis0 = stateIcon("YOK", hTXT2, w: 192); _ = stateIcon("BME280", hOK, w: 192); _ = stateIcon("BMP280", hOK, w: 192)
+let SIS_Y0: F = 74, SIS_ADIM: F = 64
+func sisY(_ i: Int) -> F { SIS_Y0 + F(i) * SIS_ADIM }          // satirin ustu; etiket +12, durum +24..+56
+defines["SIS_DENE_Y0"] = 344; defines["SIS_DENE_Y1"] = 388
+defines["SIS_LED_X0"] = 420; defines["SIS_LED_X1"] = 590; defines["SIS_SES_X0"] = 600; defines["SIS_SES_X1"] = 764
+saveJPEG(imageH(W, H, hBG) {
+  chromeStatic(17, title: "DURUM")
+  durumSegment(false)
+  panel(24, 64, 364, 340)
+  for (i, s) in ["YAZILIM", "SON AÇILIŞ", "ECU BAĞLANTISI (USB)", "GPS", "WiFi"].enumerated() {
+    if i > 0 { fill(C, rr(36, sisY(i) - 4, 340, 1, 0.5), 0x181C21) }
+    ctext(s, 40, sisY(i) + 12, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  }
+  ctext("uydu", 342, sisY(3) + 40, sf(12), hTXT2)
+  panel(404, 116, 376, 288)
+  ctext("KAYIT HAFIZASI", 420, 136, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  ctext("MB", 744, 164, sf(12), hTXT2)
+  fill(C, rr(416, 184, 352, 1, 0.5), 0x181C21)
+  ctext("DIŞ SENSÖR", 420, 198, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  ctext("°C", 744, 226, sf(12), hTXT2)
+  fill(C, rr(416, 246, 352, 1, 0.5), 0x181C21)
+  ctext("SENSÖR GİRİŞLERİ (VOLT)", 420, 260, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  for (k, s) in ["TEMP1", "TEMP2", "PRESS1", "PRESS2"].enumerated() { ctext(s, 420 + F(k) * 88, 284, sf(10.5, "Semibold"), hTXT3, kern: 1) }
+  button(420, 344, 170, 44, "LED DENE", small: true)
+  button(600, 344, 164, 44, "SES DENE", small: true)
+}, "\(OUT)/32/17.png")
+do {
+  let p = 17
+  let th = digH("tbl_white")
+  func sy(_ i: Int) -> Int { Int(sisY(i)) + 24 }
+  varIcon(p, "sis_yazilim", 0x5300, x: 40, y: sy(0), vmin: 0, vmax: 2, iconMin: sisYazilim0, iconMax: sisYazilim0 + 2)
+  varIcon(p, "sis_reset", 0x5301, x: 40, y: sy(1), vmin: 0, vmax: 5, iconMin: sisReset0, iconMax: sisReset0 + 5)
+  varIcon(p, "sis_ecu", 0x5302, x: 40, y: sy(2), vmin: 0, vmax: 5, iconMin: sisEcu0, iconMax: sisEcu0 + 5)
+  varIcon(p, "sis_gps", 0x5303, x: 40, y: sy(3), vmin: 0, vmax: 3, iconMin: sisGps0, iconMax: sisGps0 + 3)
+  artVar(p, "sis_uydu", 0x5304, x: 336, y: sy(3) + 16 - th / 2, set: "tbl_white", digits: 2, right: true)
+  varIcon(p, "sis_wifi", 0x5305, x: 40, y: sy(4), vmin: 0, vmax: 2, iconMin: sisWifi0, iconMax: sisWifi0 + 2)
+  varIcon(p, "sis_hafiza", 0x5306, x: 420, y: 148, vmin: 0, vmax: 2, iconMin: sisHafiza0, iconMax: sisHafiza0 + 2)
+  artVar(p, "sis_hafiza_mb", 0x5307, x: 738, y: 164 - th / 2, set: "tbl_white", digits: 2, decimals: 1, right: true)
+  varIcon(p, "sis_dis", 0x5308, x: 420, y: 210, vmin: 0, vmax: 2, iconMin: sisDis0, iconMax: sisDis0 + 2)
+  artVar(p, "sis_dis_c", 0x5309, x: 738, y: 226 - th / 2, set: "tbl_white", digits: 2, decimals: 1, signed: true, right: true)
+  for k in 0..<4 { artVar(p, "sis_giris\(k)", 0x530A + k, x: 420 + k * 88, y: 310 - th / 2, set: "tbl_white", digits: 1, decimals: 2) }
+  chromeControls(p, tab: 5)
 }
 
 // ---------------- kontroller.json ----------------

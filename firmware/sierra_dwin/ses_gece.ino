@@ -66,6 +66,7 @@ static const int     UYARI_LED    = 2;
 static uint8_t       ledDurum     = 0xFF;   // 0 sonuk, 1 sabit, 2 yanip soner
 static uint8_t       ledDuty      = 0xFF;
 static unsigned long ledTestBitis = 0;
+static unsigned long ledDeneBitis = 0;   // DURUM > SISTEM > LED DENE: 3 sn yanip soner
 
 static uint8_t ledParlaklik() {
   uint32_t pct = ((geceAktif ? geceSeviye : blSeviye) + 1) * 10;   // ekran isigi %10..%100
@@ -80,8 +81,14 @@ void uyariLedBaslat() {
   Serial.printf("[led] lamba testi (parlaklik %u/255)\n", ledDuty);
 }
 
+void uyariLedDene() {
+  ledDeneBitis = millis() + 3000;
+  Serial.println("[led] deneme: 3 sn yanip soner");
+}
+
 void uyariLedGuncelle(unsigned long now) {
   uint8_t d = (long)(now - ledTestBitis) < 0 ? 1
+            : (long)(now - ledDeneBitis) < 0 ? 2
             : alarmKirmiziSuruyor()           ? 2
             : alarmKirmiziVar()               ? 1 : 0;
   if (d != ledDurum) {

@@ -28,6 +28,9 @@ the PCB are all in this repository.
   Only changed 32 KB blocks are written, and each one is read back and verified.
 - **Self-recovery:** a watchdog restarts the device if the firmware hangs, and a WiFi update that restarts within its first
   60 seconds is rolled back to the previous version automatically.
+- **System check:** a DURUM > SİSTEM page shows at a glance whether the firmware, the ECU link, GPS, WiFi, log storage, the outside
+  sensor and the sensor inputs work, with buttons to test the warning LED and the buzzer. Settings can be downloaded from and
+  uploaded to the web page, for example to move them to a new board.
 - **Night mode:** the sun's elevation is computed from the GPS position and time; the display dims after dusk.
 - **Weather** through the phone's hotspot (Open-Meteo), and an optional BME280 for outside temperature and pressure.
 - **Units:** metric or US; seven-colour palette.

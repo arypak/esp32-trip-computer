@@ -25,6 +25,9 @@ ekranda gösterir. ESP32-S3, GPS ve kendi taşıyıcı kartı üzerinde çalış
   Yalnızca değişen 32 KB'lık parçalar yazılır ve her parça geri okunup doğrulanır.
 - **Kendini kurtarma:** yazılım takılırsa bekçi cihazı yeniden başlatır; WiFi'den gelen yeni sürüm ilk 60 saniyede
   yeniden başlarsa cihaz kendiliğinden önceki sürüme döner.
+- **Sistem kontrolü:** DURUM > SİSTEM sayfası yazılımın, ECU bağlantısının, GPS'in, WiFi'nin, kayıt hafızasının, dış sensörün ve
+  sensör girişlerinin çalışıp çalışmadığını tek bakışta gösterir; uyarı LED'ini ve buzzer'ı denemek için düğmeleri var. Ayarlar web
+  sayfasından indirilip başka bir karta yüklenebilir.
 - **Gece modu:** GPS'in konum ve saatinden güneşin yüksekliğini hesaplar, hava kararınca ekranı kısar.
 - **Hava durumu** telefonun hotspot'u üzerinden (Open-Meteo); isteğe bağlı BME280 ile dış sıcaklık ve basınç.
 - **Birimler:** metrik ya da ABD birimleri; yedi renkli palet.

@@ -16,6 +16,7 @@
 #include <Wire.h>
 #include <esp_littlefs.h>
 #include <esp_partition.h>
+#include <nvs.h>             // ayar yedegi (yedek.ino); tipleri Arduino'nun urettigi prototiplerden once bilinmeli
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -171,6 +172,7 @@ bool    geceAktif  = false;      // su an gece isigi mi
 
 // PERFORMANS sayfasi TUR modunda mi (resim 14)
 bool perfTurModu = false;
+bool durumSistem = false;      // DURUM sekmesi: ECU (resim 3) ya da SISTEM (resim 17), sistem.ino
 
 // Dis sensor (BME280, PCB'deki OLED soketi) ve internetten hava durumu (baglanti.ino)
 bool  bmeVar = false;
@@ -420,7 +422,11 @@ static void olcumTakip() {
   }
 }
 
-static uint8_t sayfaResmi(uint8_t p) { return (p == P_PERFORMANS && perfTurModu) ? 14 : SAYFA_RESIM[p]; }
+static uint8_t sayfaResmi(uint8_t p) {
+  if (p == P_PERFORMANS && perfTurModu) return 14;
+  if (p == P_DURUM && durumSistem) return 17;
+  return SAYFA_RESIM[p];
+}
 
 static int8_t kartAt(int16_t x, int16_t y) {
   if (x < KART_X0 || x >= KART_X1) return -1;
@@ -736,7 +742,7 @@ static void dashboardGuncelle(unsigned long now) {
   else if (page == 2) yakitGuncelle();
   else if (page == P_YOLCULUK) yolculukGuncelle();
   else if (page == P_PERFORMANS) perfGuncelle();
-  else if (now - lastStatusMs >= 250) { lastStatusMs = now; durumGuncelle(); }
+  else if (now - lastStatusMs >= 250) { lastStatusMs = now; if (durumSistem) sistemGuncelle(); else durumGuncelle(); }
 }
 
 void changePage(uint8_t p) {
@@ -996,6 +1002,9 @@ void handleTouch(unsigned long now) {
     }
     else if (uiState == UI_DASH && page == P_PERFORMANS && perfDokunma(touchX, touchY)) {
       // DRAG/TUR, ROLLOUT, CIZGI KOY
+    }
+    else if (uiState == UI_DASH && page == P_DURUM && durumDokunma(touchX, touchY)) {
+      // ECU/SISTEM, LED DENE, SES DENE
     }
     else if (uiState == UI_DASH) {
       if (touchY >= TAB_Y)        changePage(constrain(touchX * PAGE_COUNT / 800, 0, PAGE_COUNT - 1));

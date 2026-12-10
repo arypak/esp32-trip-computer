@@ -139,6 +139,13 @@ static void webAna() {
   if (havaAcik) h += "checked";
   h += F("> Internetten hava durumu (yaklasik konum Open-Meteo'ya gider)</label><button>Kaydet</button></form>"
          "<p><a href='/kayit' style='color:#4a9eff'>Surus kayitlari</a></p>"
+         "<div class=k><b>Ayar yedegi</b><p>Alarm sinirlari, renkler, isik, birimler, hotspot adi ve ev konumu. Yeni karta "
+         "gecerken: buradan indir, yeni kartin bu sayfasindan yukle.</p><a href='/ayarlar.txt' style='color:#4a9eff'>Ayarlari indir</a> "
+         "&middot; <a href='/ayarlar.txt?sifre=1' style='color:#4a9eff'>hotspot sifresiyle</a> (dosya duz metin, paylasma)"
+         "<form method=post action=/ayarlar/yukle enctype=multipart/form-data><label>Yedek dosyasi</label>"
+         "<input type=file name=dosya accept='.txt'><label><input type=checkbox name=veri value=1> Yolculuk ve yakit sayaclari, "
+         "performans dereceleri de (masadaki demo verisini tasimak istemiyorsan bos birak)</label>"
+         "<button>Yukle ve yeniden baslat</button></form></div>"
          "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p>"
          "<p>Sierra Trip Computer &copy; 2026 Arda. GNU GPL v3 (ya da sonraki surumu) ile lisanslidir: kopyalayabilir, "
          "degistirebilir ve dagitabilirsin; hicbir garanti verilmez. Kaynak kod ve lisans metni: "
@@ -405,6 +412,7 @@ void guncellemeModu(bool ac) {
       web.on("/ekran_bitti", HTTP_POST, ekranBitti);
       web.on("/durum", HTTP_GET, webDurum);
       kayitWebKaydet();                   // /kayit (kayit.ino)
+      yedekWebKaydet();                   // /ayarlar.txt, /ayarlar/yukle (yedek.ino)
     }
     web.begin();
     guncAcilisMs = millis();

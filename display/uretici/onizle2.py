@@ -119,6 +119,11 @@ for ri in (0, 1, 2, 5):      # BUZ, SIERRA, KOR, NEON
         for i, x in enumerate([38, 72, 100, 100, 185, 1000, 1042]):
             v[VP['durum_tablo%d' % i]] = x
         out.append(('durum', render(3, v)))
+        s = chrome(vg)
+        s.update({VP['sis_yazilim']: 1, VP['sis_reset']: 0, VP['sis_ecu']: 3, VP['sis_gps']: 3, VP['sis_uydu']: 11, VP['sis_wifi']: 0,
+             VP['sis_hafiza']: 1, VP['sis_hafiza_mb']: 99, VP['sis_dis']: 1, VP['sis_dis_c']: 127, VP['sis_giris0']: 329,
+             VP['sis_giris1']: 41, VP['sis_giris2']: 330, VP['sis_giris3']: 52})
+        out.append(('durum_sistem', render(17, s)))
 
         # US: MOTOR boost (psi) ve vakum (inHg), YAKIT MPG
         r = {VP['gaz_cubuk']: IB['gaz'] + cb * NGAZ}

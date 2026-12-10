@@ -8,5 +8,5 @@
 // Her yuklemede YAMA'yi artir (WiFi ile yuklenince ekrandan tuttugu gorulsun), yeni ozellikte ALT'i
 // (YAMA sifirlanir), buyuk degisiklikte ANA'yi.
 #define SURUM_ANA   1
-#define SURUM_ALT   2
-#define SURUM_YAMA  4
+#define SURUM_ALT   3
+#define SURUM_YAMA  0

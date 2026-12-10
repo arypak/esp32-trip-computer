@@ -359,6 +359,20 @@
 #define VP_KAYIT_ADET             0x52F5
 #define VP_KAYIT_DOLULUK          0x52F6
 #define VP_KAYIT_BOS_SAAT         0x52F7
+#define VP_SIS_YAZILIM            0x5300
+#define VP_SIS_RESET              0x5301
+#define VP_SIS_ECU                0x5302
+#define VP_SIS_GPS                0x5303
+#define VP_SIS_UYDU               0x5304
+#define VP_SIS_WIFI               0x5305
+#define VP_SIS_HAFIZA             0x5306
+#define VP_SIS_HAFIZA_MB          0x5307
+#define VP_SIS_DIS                0x5308
+#define VP_SIS_DIS_C              0x5309
+#define VP_SIS_GIRIS0             0x530A
+#define VP_SIS_GIRIS1             0x530B
+#define VP_SIS_GIRIS2             0x530C
+#define VP_SIS_GIRIS3             0x530D
 
 #define SP_RPM_P0                 0x7000
 #define SP_GAZ_CUBUK_P0           0x7010
@@ -471,6 +485,11 @@
 #define SP_SURUM_YAMA_P15         0x76C0
 #define SP_SURUM_NOKTA1_P15       0x76D0
 #define SP_SURUM_NOKTA2_P15       0x76E0
+#define SP_SAAT0_P17              0x76F0
+#define SP_SAAT1_P17              0x7700
+#define SP_SAAT2_P17              0x7710
+#define SP_SAAT3_P17              0x7720
+#define SP_AKU_P17                0x7730
 #define ICON_CUBUK                1828
 #define ICON_GAZ                  2017
 #define ICON_SKALA_RPM            0
@@ -483,6 +502,10 @@
 #define BAG_HAVA_Y                320
 #define BAG_SATIR_H               44
 #define CUBUK_N                   27
+#define DURUM_MOD_H               44
+#define DURUM_MOD_W               376
+#define DURUM_MOD_X0              404
+#define DURUM_MOD_Y0              64
 #define EKRAN_BIRIM_DX            278
 #define EKRAN_BIRIM_X0            228
 #define EKRAN_BIRIM_Y0            380
@@ -521,6 +544,12 @@
 #define RENK_KART_Y0              200
 #define SEKME_N                   6
 #define SES_SATIR_Y               412
+#define SIS_DENE_Y0               344
+#define SIS_DENE_Y1               388
+#define SIS_LED_X0                420
+#define SIS_LED_X1                590
+#define SIS_SES_X0                600
+#define SIS_SES_X1                764
 #define SKALA_RED_ADIM            250
 #define SKALA_RED_MIN             4500
 #define SKALA_RPM_OFS0            0
