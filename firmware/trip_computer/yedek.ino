@@ -1,4 +1,4 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -7,7 +7,7 @@
 //
 //  Masadaki karttan yeni karta gecerken ya da yedek icin. Dosya duz metin, satir basina bir anahtar:
 //  ad alani <TAB> anahtar <TAB> tip <TAB> deger (sayilar ondalik, metin ve bloklar onaltilik).
-//  Ad alanlari: "sierraui" (ekran ve ayarlar, sierra_dwin.ino) ve "sparkfuel" (yakit / yol sayaclari, SparkEcu).
+//  Ad alanlari: "sierraui" (ekran ve ayarlar, trip_computer.ino) ve "sparkfuel" (yakit / yol sayaclari, SparkEcu).
 //  - Hic tasinmayanlar (karta ozel): cihazin kendi ag adi ve sifresi, kayit sayaci, guncelleme durumu.
 //  - Yalniz istenirse yuklenenler (olcum verisi, masada demo ile birikir): yolculuk, yakit sayaclari,
 //    performans dereceleri, tur cizgisi, barometre gecmisi, son konum.
@@ -15,7 +15,7 @@
 //  Yukleme bitince cihaz yeniden baslar: ayarlar acilista okunuyor.
 // ════════════════════════════════════════════════════════════════
 
-// nvs.h ana dosyada (sierra_dwin.ino): Arduino'nun prototipleri bu dosyanin basindan once geliyor
+// nvs.h ana dosyada (trip_computer.ino): Arduino'nun prototipleri bu dosyanin basindan once geliyor
 
 static const char *const YEDEK_AD[] = { "sierraui", "sparkfuel" };
 static const char *const YEDEK_HIC[] = { "ap_no", "ap_sifre", "kayit_no", "dene_surum", "geri_alinan", "gunc_acik", "gunc_sonra" };
@@ -78,7 +78,7 @@ static bool yedekDeger(String &o, nvs_handle_t h, const char *k, nvs_type_t t) {
 // GET /ayarlar.txt (?sifre=1: hotspot sifresi de)
 static void yedekIndir() {
   bool sifre = web.arg("sifre") == "1";
-  String o = "# Sierra Trip Computer ayar yedegi\n# surum " + surumYazi() + "\n# ad_alani\tanahtar\ttip\tdeger\n";
+  String o = "# ESP32 Trip Computer ayar yedegi\n# surum " + surumYazi() + "\n# ad_alani\tanahtar\ttip\tdeger\n";
   uint16_t adet = 0;
   for (const char *ad : YEDEK_AD) {
     nvs_handle_t h;
@@ -100,7 +100,7 @@ static void yedekIndir() {
     nvs_close(h);
   }
   Serial.printf("[yedek] %u anahtar indirildi%s\n", adet, sifre ? " (hotspot sifresiyle)" : "");
-  web.sendHeader("Content-Disposition", "attachment; filename=sierra_ayarlar.txt");
+  web.sendHeader("Content-Disposition", "attachment; filename=trip_ayarlar.txt");
   web.send(200, "text/plain; charset=utf-8", o);
 }
 
@@ -173,9 +173,10 @@ static void yedekYukleBitti() {
     return;
   }
   yedekTampon[yedekBoy] = 0;
-  if (strncmp(yedekTampon, "# Sierra Trip Computer ayar yedegi", 34) != 0) {
+  if (strncmp(yedekTampon, "# ESP32 Trip Computer ayar yedegi", 33) != 0 &&
+      strncmp(yedekTampon, "# Sierra Trip Computer ayar yedegi", 34) != 0) {      // eski ad
     free(yedekTampon); yedekTampon = nullptr;
-    web.send(400, "text/plain; charset=utf-8", "Bu bir Sierra ayar yedegi degil.");
+    web.send(400, "text/plain; charset=utf-8", "Bu bir ayar yedegi degil.");
     return;
   }
   uint16_t yazilan = 0, atlanan = 0, hatali = 0;

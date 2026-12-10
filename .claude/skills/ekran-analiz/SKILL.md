@@ -1,6 +1,6 @@
 ---
 name: ekran-analiz
-description: Sierra trip computer TFT ekranının fotoğraflarını (.HEIC/.JPG/.PNG) veya videolarını (.MOV/.MP4) kare kare inceleyip render hatalarını bulur. Kullanıcı ekran fotoğrafı ya da videosu paylaştığında, "bug'ları görüyor musun", "ekrana bak", "videodan bak" dediğinde kullan.
+description: ESP32 Trip Computer'ın eski TFT ekranının fotoğraflarını (.HEIC/.JPG/.PNG) veya videolarını (.MOV/.MP4) kare kare inceleyip render hatalarını bulur. Kullanıcı ekran fotoğrafı ya da videosu paylaştığında, "bug'ları görüyor musun", "ekrana bak", "videodan bak" dediğinde kullan.
 ---
 
 # Ekran analizi

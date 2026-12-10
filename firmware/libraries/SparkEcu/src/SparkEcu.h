@@ -1,4 +1,4 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -7,8 +7,8 @@
 //
 //  ESP32-S3 USB HOST -> FT232R -> 19200 8N1 -> 'A' -> 56 BYTE
 //
-//  firmware/sierra_dwin (DWIN 4.3") ve eski surumler firmware/legacy/
-//  sierra_oled, sierra_tft hepsi bunu kullaniyor: USB/FTDI baglantisi,
+//  firmware/trip_computer (DWIN 4.3") ve eski surumler firmware/legacy/
+//  trip_oled, trip_tft hepsi bunu kullaniyor: USB/FTDI baglantisi,
 //  durum LED'i, byte'larin gercek karsiliklari, paket okuma ve seri
 //  teshis tek yerde. Sketch'lerde sadece ekran kodu var.
 //

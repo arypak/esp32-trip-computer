@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 # Copyright (C) 2026 Arda
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -149,7 +149,7 @@ def yaz14(sayfalar, yol):
 
 
 def baslik(j, yol):
-    L = ['// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer', '// Copyright (C) 2026 Arda', '// SPDX-License-Identifier: GPL-3.0-or-later', '',
+    L = ['// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer', '// Copyright (C) 2026 Arda', '// SPDX-License-Identifier: GPL-3.0-or-later', '',
          '// paketle.py tarafindan uretildi; elle degistirme.', '#pragma once', '#include <stdint.h>', '']
     L.append('#define DWIN_ICON_LIB  40')
     L.append('#define DWIN_ARC_N     %d' % j['arc_n'])

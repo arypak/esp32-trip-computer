@@ -1,8 +1,8 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Sierra yol bilgisayari: DWIN DMG80480C043_01WTC arayuzu (800x480), tasarim v2.
+// ESP32 Trip Computer: DWIN DMG80480C043_01WTC arayuzu (800x480), tasarim v2.
 //
 // Resimleri cizer (arka planlar ve ikonlar) ve her sayfanin kontrollerini kontroller.json'a yazar.
 // Paketleme paketle.py'de. Acilis animasyonu ayri (acilis.swift): once o calisir, sayfa 4 ciktisini kullanir.
@@ -77,7 +77,7 @@ let PN = PALET.count
 let P_KIRMIZI = 3, P_AMBER = 4, P_BEYAZ = 6      // uyari / alarm renkleri de paletten
 // Hazir kombinasyonlar: ad, gosterge, cubuk, vurgu (palet sirasi)
 // Gosterge ve cubukta KIRMIZI / AMBER yok: uyari ve alarm o renklerde.
-let HAZIR: [(String, Int, Int, Int)] = [("BUZ", 0, 0, 0), ("SIERRA", 6, 6, 3), ("KAR", 6, 0, 0), ("ZÜMRÜT", 5, 5, 5),
+let HAZIR: [(String, Int, Int, Int)] = [("BUZ", 0, 0, 0), ("KLASİK", 6, 6, 3), ("KAR", 6, 0, 0), ("ZÜMRÜT", 5, 5, 5),
                                        ("GECE", 1, 1, 0), ("NEON", 2, 0, 2), ("ORKİDE", 1, 2, 1), ("ŞİMŞEK", 0, 6, 4)]
 let hPILL_WARN = mixc(hBG, hWARN, 0.16), hPILL_DANGER = mixc(hBG, hDANGER, 0.16)
 // sayfa 4 (acilis) eski adlari kullaniyor
@@ -1959,17 +1959,17 @@ saveJPEG(imageH(W, H, hBG) {
   }
   panel(228, 116, 552, 124)
   for (k, s) in ["AĞ ADI", "ŞİFRE", "ADRES", "DURUM"].enumerated() { ctext(s, 244, 134 + F(k) * 28, sf(11.5, "Bold"), hTXT3, kern: 1.2) }
-  ctext("SIERRA-", 360, 134, sf(14, "Semibold"), hTEXT)
+  ctext("TRIP-", 360, 134, sf(14, "Semibold"), hTEXT)
   ctext("192.168.4.1", 360, 190, sf(14, "Semibold"), hTEXT)
   ctext("%", 628, 218, sf(13), hTXT2)
   ctext("dk önce", 600, 342, sf(12), hTXT2)
-  ctext("Hotspot adı ve şifresi: güncellemeyi aç, telefonla SIERRA ağına bağlan, 192.168.4.1 adresini aç.", 232, 304, sf(11), hTXT3)
+  ctext("Hotspot adı ve şifresi: güncellemeyi aç, telefonla TRIP ağına bağlan, 192.168.4.1 adresini aç.", 232, 304, sf(11), hTXT3)
 }, "\(OUT)/32/15.png")
 do {
   let p = 15
   let th = digH("tbl_white")
   varIcon(p, "bag_gunc", 0x52C0, x: 712, y: 70, vmin: 0, vmax: 1, iconMin: switch0, iconMax: switch0 + 1)
-  artVar(p, "bag_ag_no", 0x52C1, x: 360 + Int(textW("SIERRA-", sf(14, "Semibold")).rounded(.up)) + 2, y: 134 - th / 2, set: "tbl_white", digits: 4)
+  artVar(p, "bag_ag_no", 0x52C1, x: 360 + Int(textW("TRIP-", sf(14, "Semibold")).rounded(.up)) + 2, y: 134 - th / 2, set: "tbl_white", digits: 4)
   artVar(p, "bag_sifre", 0x52C2, x: 360, y: 162 - th / 2, set: "tbl_white", digits: 8, vpmode: 6)
   varIcon(p, "bag_kapak", 0x52CC, x: 352, y: 118, vmin: 1, vmax: 1, iconMin: bagKapak1, iconMax: bagKapak1)
   varIcon(p, "bag_durum", 0x52C4, x: 356, y: 202, vmin: 1, vmax: 3, iconMin: bagDurum0, iconMax: bagDurum0 + 2)
@@ -2010,7 +2010,7 @@ saveJPEG(imageH(W, H, hBG) {
   let ip = ["Saniyede 10 satır: devir, MAP, sıcaklıklar, gaz, akü, VE, enjektör, avans, düzeltmeler, yakıt ve GPS.",
             "Her sürüş ayrı dosya; ECU verisi gelince başlar, 5 sn kesilince biter. Hafıza dolunca en eski silinir.",
             "İndirmek için: BAĞLANTI'dan kablosuz güncellemeyi aç, bilgisayar ya da telefonla",
-            "http://sierra.local/kayit adresini aç (Excel ya da MegaLogViewer biçimi)."]
+            "http://trip.local/kayit adresini aç (Excel ya da MegaLogViewer biçimi)."]
   for (k, s) in ip.enumerated() { ctext(s, 232, 266 + F(k) * 24, sf(11.5), k == 3 ? hTXT2 : hTXT3) }
 }, "\(OUT)/32/16.png")
 do {

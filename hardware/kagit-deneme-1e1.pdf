@@ -648,7 +648,7 @@ BT /F1 5 Tf 397.86 350.26 Td (M3) Tj ET
 248.58 247.00 m 248.58 253.00 l S
 276.93 247.00 m 276.93 253.00 l S
 BT /F1 8 Tf 163.54 234.00 Td (Bu cizgi tam 50 mm olmali. Degilse yazici olcegi %100 degil; tekrar yazdir.) Tj ET
-BT /F1 11 Tf 163.54 645.16 Td (Sierra Trip v2-S3  -  1:1 kagit denemesi \(ustten gorunus\)) Tj ET
+BT /F1 11 Tf 163.54 645.16 Td (ESP32 Trip v2-S3   -  1:1 kagit denemesi \(ustten gorunus\)) Tj ET
 BT /F1 7.5 Tf 163.54 631.16 Td (%100 olcekte yazdir \(sayfaya sigdir KAPALI\). Parcalari deliklerin ustune koyup oturdugunu kontrol et.) Tj ET
 BT /F1 7.5 Tf 163.54 620.16 Td (Kart: 94,6 x 99,2 mm.  Siyah nokta = delik, cember = lehim pedi.) Tj ET
 BT /F1 7.5 Tf 163.54 215.00 Td (Kontrol et: ESP32 \(iki pin sirasi ESP_L ve ESP_R'ye otursun, Type-C uclari USB yazan kenarda\),) Tj ET

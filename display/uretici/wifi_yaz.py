@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 # Copyright (C) 2026 Arda
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Ekran dosyalarini WiFi ile yazar (SD kartsiz).
 
-Kullanim: python3 wifi_yaz.py <uretim_klasoru> [adres] [--zorla DOSYA]   adres varsayilan: sierra.local
+Kullanim: python3 wifi_yaz.py <uretim_klasoru> [adres] [--zorla DOSYA]   adres varsayilan: trip.local
           --zorla: o dosyanin hepsini gonder (ayni icerikle hatti denemek icin; ornek 13TouchFile.bin)
 
 ESP32 guncelleme modunda olmali (AYARLAR > BAGLANTI > KABLOSUZ GUNCELLEME). Mac ya ESP32'nin agina
-(SIERRA-nnnn, adres 192.168.4.1) ya da ESP32'nin baglandigi ev WiFi'si / hotspot'a bagli olmali.
+(TRIP-nnnn, adres 192.168.4.1) ya da ESP32'nin baglandigi ev WiFi'si / hotspot'a bagli olmali.
 
 <uretim>/DWIN_SET icindeki her dosya numarasindaki yere yazilir (N.ICL ve NNdosya.bin -> N x 256 KB).
 Dosyalar 32 KB bloklara bolunur; ekranda son yazilan kopyayla (display/.yuklenen) ayni olan
@@ -56,8 +56,8 @@ def main():
         zorla.add(argv[i + 1])
         del argv[i:i + 2]
     kaynak = os.path.join(argv[0], 'DWIN_SET')
-    adres = argv[1] if len(argv) > 1 else 'sierra.local'
-    # Ad (sierra.local) bir kez cozulur: her istekte mDNS aramasi saniyeler suruyordu
+    adres = argv[1] if len(argv) > 1 else 'trip.local'
+    # Ad (trip.local) bir kez cozulur: her istekte mDNS aramasi saniyeler suruyordu
     if not re.match(r'^\d+\.\d+\.\d+\.\d+$', adres):
         try:
             ip = socket.gethostbyname(adres)

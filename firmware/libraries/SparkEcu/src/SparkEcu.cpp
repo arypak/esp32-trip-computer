@@ -1,4 +1,4 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -101,7 +101,7 @@ static uint16_t be16(uint8_t highByte, uint8_t lowByte) {
 // 'A', 71 byte'lik 'D' paketinin ilk 56 byte'i.
 // 2 byte'lik degerler big-endian: yuksek byte once.
 //
-// ~/sierra-ecu/spark_monitor.py icindeki FRAME_FIELDS ile ayni
+// Python ECU monitorundeki (spark_monitor.py) FRAME_FIELDS ile ayni
 // tablo. Tek fark TPS: SparkEcu.h'daki canli kalibrasyon.
 // ============================================================
 

@@ -9,8 +9,8 @@ Brings the ESP32-S3 dev board, the DWIN display, the GPS module and the ECU's US
 
 | File | Contents |
 |---|---|
-| [`gerber/sierratripcomputer_v2_s3_r2_gerber.zip`](gerber) | Manufacturing files. Upload as they are: 2 layers, 1.6 mm, 1 oz copper, HASL |
-| [`easyeda/sierratripcomputer_v2_s3_r2.epro`](easyeda) | EasyEDA Pro project (schematic and PCB) |
+| [`gerber/esp32-trip-computer_v2_s3_r2_gerber.zip`](gerber) | Manufacturing files. Upload as they are: 2 layers, 1.6 mm, 1 oz copper, HASL |
+| [`easyeda/esp32-trip-computer_v2_s3_r2.epro`](easyeda) | EasyEDA Pro project (schematic and PCB) |
 | [`dizgi-rehberi.md`](dizgi-rehberi.md) | Assembly guide (Turkish): ordering, soldering order, first power-up, every connection |
 | [`parca-listesi.csv`](parca-listesi.csv) | Bill of materials (Turkish, opens in Excel) |
 | [`alisveris-listesi.md`](alisveris-listesi.md) | Where to buy the parts in Turkey (November 2026 prices) |

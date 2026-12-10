@@ -1,7 +1,11 @@
-# Sierra Trip Computer
+# ESP32 Trip Computer
 
-Ford Sierra için yol bilgisayarı. Spark Core-8 (VEMS) motor beyninden USB ile canlı veri okur ve 4,3 inç DWIN dokunmatik
-ekranda gösterir. ESP32-S3, GPS ve kendi taşıyıcı kartı üzerinde çalışır; yazılım da ekran tasarımı da kart da bu depoda.
+![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue) ![ESP32-S3](https://img.shields.io/badge/ESP32--S3-Arduino-e7352c) ![Display: DWIN 4.3"](https://img.shields.io/badge/display-DWIN%204.3%22-orange)
+
+Spark Core-8 (VEMS) motor beyni olan araçlar için yol bilgisayarı. Motor verisini USB'den canlı okur; GPS, performans
+ölçer ve sürüş kaydıyla birlikte 4,3 inç DWIN dokunmatik ekranda gösterir. Kendi taşıyıcı kartındaki ESP32-S3 üzerinde
+çalışır; yazılım da ekran tasarımı da kart da bu depoda. Yazarın Ford Sierra'sı için geliştirildi, açılış animasyonunda
+o araba var.
 
 **English:** [README.md](README.md)
 
@@ -49,7 +53,7 @@ ekranda gösterir. ESP32-S3, GPS ve kendi taşıyıcı kartı üzerinde çalış
 
 | Klasör | İçerik |
 |---|---|
-| [`firmware/sierra_dwin`](firmware/sierra_dwin) | Asıl yazılım |
+| [`firmware/trip_computer`](firmware/trip_computer) | Asıl yazılım |
 | [`firmware/libraries/SparkEcu`](firmware/libraries/SparkEcu) | Ortak kütüphane: ECU, GPS, performans ölçer, güneş/mesafe/barometre hesapları; Mac'te çalışan testleriyle |
 | [`firmware/legacy`](firmware/legacy) | Eski sürümler: ESP32 + 2,8 inç TFT, OLED ve ilk denemeler |
 | [`display`](display) | DWIN ekran dosyası üreticisi (`uretici/`), tasarım taslakları, ilk DGUS denemesi |
@@ -61,11 +65,11 @@ ekranda gösterir. ESP32-S3, GPS ve kendi taşıyıcı kartı üzerinde çalış
 Gereken: [arduino-cli](https://arduino.github.io/arduino-cli/) ve Espressif'in ESP32 Arduino çekirdeği (3.3.x).
 
 ```bash
-arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" --libraries firmware/libraries --build-path build/pcb firmware/sierra_dwin
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" --libraries firmware/libraries --build-path build/pcb firmware/trip_computer
 ```
 
 - İlk yükleme USB'den, ESP32'nin "COM" Type-C girişinden yapılır. Sonrası WiFi'den:
-  ekranda AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME açılır, `display/uretici/ota_yukle.sh build/pcb sierra.local --onay` çalıştırılır; betik yeni sürümün kendini onaylamasını bekler.
+  ekranda AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME açılır, `display/uretici/ota_yukle.sh build/pcb trip.local --onay` çalıştırılır; betik yeni sürümün kendini onaylamasını bekler.
 - Masada ECU'suz deneme (ESP32-S3 Super Mini, ekran GPIO4/5'te): FQBN
   `esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs`, ek olarak
   `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. Demo, ekranın ortasına uzun basınca açılır.
@@ -79,10 +83,10 @@ macOS, Xcode komut satırı araçları (Swift) ve Python 3 + Pillow gerekir.
 cd display/uretici
 ./uret.sh /tmp/dwin                       # bütün ekran dosyalarını /tmp/dwin/DWIN_SET'e üretir
 ./kart_yaz.sh "/Volumes/NO NAME" /tmp/dwin   # SD karta yazar
-python3 wifi_yaz.py /tmp/dwin sierra.local   # ya da SD'siz, WiFi'den (güncelleme modunda)
+python3 wifi_yaz.py /tmp/dwin trip.local   # ya da SD'siz, WiFi'den (güncelleme modunda)
 ```
 
-`uret.sh`, ESP32 yazılımının kullandığı adres tablosunu (`firmware/sierra_dwin/dwin_arayuz.h`) da yeniden yazar.
+`uret.sh`, ESP32 yazılımının kullandığı adres tablosunu (`firmware/trip_computer/dwin_arayuz.h`) da yeniden yazar.
 
 ### Testler
 

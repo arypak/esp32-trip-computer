@@ -1,4 +1,4 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -28,7 +28,7 @@
 //  kalanini da kopyalar (buyuk dosyada saniyeler surer). Daha buyukse yeni parca acilir. Baslik bellekte
 //  tutulur (dosya "wb" acik, geri okunamaz; 1.1.1 okumaya calisip basligi sifirliyordu).
 //
-//  Indirme (guncelleme modunda, baglanti.ino'daki web sunucusu): http://sierra.local/kayit
+//  Indirme (guncelleme modunda, baglanti.ino'daki web sunucusu): http://trip.local/kayit
 //    bicim=csv  Excel (Turkce): ; ayirici, virgul ondalik
 //    bicim=msl  MegaLogViewer: sekme ayirici, nokta ondalik, ad ve birim satiri
 // ════════════════════════════════════════════════════════════════
@@ -374,7 +374,7 @@ static void kayitIndir() {
     return;
   }
   char ad[64];
-  snprintf(ad, sizeof ad, "attachment; filename=sierra_surus_%05ld.%s", no, msl ? "msl" : "csv");
+  snprintf(ad, sizeof ad, "attachment; filename=trip_surus_%05ld.%s", no, msl ? "msl" : "csv");
   web.sendHeader("Content-Disposition", ad);
   web.setContentLength(CONTENT_LENGTH_UNKNOWN);
   web.send(200, msl ? "text/plain; charset=utf-8" : "text/csv; charset=utf-8", "");
@@ -382,7 +382,7 @@ static void kayitIndir() {
   String o;
   o.reserve(4500);
   if (msl) {
-    o = "Sierra yol bilgisayari surus kaydi\n";
+    o = "ESP32 Trip Computer surus kaydi\n";
     o += "Time\tClock\tRPM\tMAP\tTPS\tCLT\tMAT\tBatt V\tVE\tPW\tDutyCycle\tSparkAdv\tEGO cor\tWarmup\tDwell\tFuel Flow\tSpeed\tLatitude\tLongitude\tAltitude\tSats\tStatus\n";
     o += "s\t\trpm\tkPa\t%\tC\tC\tV\t%\tms\t%\tdeg\t%\t%\tms\tL/h\tkm/h\tdeg\tdeg\tm\t\t\n";
   } else {
@@ -437,7 +437,7 @@ static void kayitSayfa() {
   }
   for (uint16_t i = 1; i < n; i++) for (uint16_t j = i; j > 0 && liste[j - 1].no < liste[j].no; j--) { Ozet t = liste[j]; liste[j] = liste[j - 1]; liste[j - 1] = t; }
   String h = F("<!DOCTYPE html><html lang=tr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-               "<title>Sierra surus kayitlari</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;"
+               "<title>Surus kayitlari</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;"
                "margin:20px;max-width:640px}table{border-collapse:collapse;width:100%}td,th{padding:8px 6px;border-bottom:1px solid #222;"
                "text-align:left;font-size:14px}a{color:#4a9eff}button{font-size:15px;padding:10px 14px;border:0;border-radius:8px;"
                "background:#e0262e;color:#fff}p{color:#888;font-size:13px}</style></head><body><h2>Surus kayitlari</h2>");

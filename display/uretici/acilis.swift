@@ -1,8 +1,8 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Sierra yol bilgisayari: DWIN acilis animasyonu (sayfa 4).
+// ESP32 Trip Computer: DWIN acilis animasyonu (sayfa 4); yazarin Ford Sierra Sapphire'i.
 //
 // Sapphire Cosworth (Radiant Red; tamponlar, kapi alti, spoiler siyah; krom egzoz; RPF1 jant)
 // farlari acik soldan gelir, fren yapip durur (burun dalar, geri sallanir), yerinde lastik yakar:

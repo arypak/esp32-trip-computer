@@ -1,4 +1,4 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -24,7 +24,8 @@
 #include "surum.h"
 
 // ============================================================
-// FORD SIERRA / SPARK CORE-8 R2  -  DWIN 4.3" SURUMU
+// ESP32 TRIP COMPUTER / SPARK CORE-8 R2 (VEMS)  -  DWIN 4.3" SURUMU
+// (yazarin Ford Sierra'sinda gelistirildi; acilis animasyonu o araba)
 // ESP32-S3 N16R8 (v2-S3 tasiyici kart) + DWIN DMG80480C043_01WTC (800x480, T5L)
 // USB HOST -> FT232R -> 19200 -> 'A' -> 56 BYTE
 //
@@ -884,7 +885,7 @@ void backlightBegin() {
   uiPrefs.begin("sierraui", false);
   blSeviye  = uiPrefs.getUChar("bl10", 9);    if (blSeviye > 9)  blSeviye = 9;
   rpmMaxIdx = uiPrefs.getUChar("rpm_max", 1); if (rpmMaxIdx > 2) rpmMaxIdx = 1;
-  // Renk: yoksa eski "tema" kaydindan (0 camgobegi -> BUZ, 1 beyaz-kirmizi -> SIERRA)
+  // Renk: yoksa eski "tema" kaydindan (0 camgobegi -> BUZ, 1 beyaz-kirmizi -> KLASIK)
   if (uiPrefs.isKey("renk")) renkSecim = uiPrefs.getUChar("renk", 0);
   else                       renkSecim = uiPrefs.getUChar("tema", 0) == 1 ? 1 : 0;
   if (renkSecim > RENK_HAZIR_N) renkSecim = 0;
@@ -1099,7 +1100,7 @@ void setup() {
   // Yerel USB seri (Super Mini): Mac portu okumazken printf donguyu saniyelerce kilitler
   Serial.setTxTimeoutMs(0);
 #endif
-  Serial.println("[boot] Sierra Trip Computer (C) 2026 Arda, GPL-3.0-or-later, github.com/arypak/sierra-trip-computer");
+  Serial.println("[boot] ESP32 Trip Computer (C) 2026 Arda, GPL-3.0-or-later, github.com/arypak/esp32-trip-computer");
   Serial.printf("[boot] surum %d.%d.%d, reset sebebi: %s\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA, resetSebebi());
 
   Dwin.setRxBufferSize(1024);     // ekran dosyasi yazarken geri okunan 247 baytlik cevaplar

@@ -1,4 +1,4 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -9,4 +9,4 @@
 // (YAMA sifirlanir), buyuk degisiklikte ANA'yi.
 #define SURUM_ANA   1
 #define SURUM_ALT   3
-#define SURUM_YAMA  0
+#define SURUM_YAMA  1

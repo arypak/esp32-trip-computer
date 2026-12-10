@@ -1,11 +1,11 @@
-// Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+// ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 // Copyright (C) 2026 Arda
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // ════════════════════════════════════════════════════════════════
 //  BAGLANTI (AYARLAR > BAGLANTI, ekran resmi 15)
 //
-//  KABLOSUZ GUNCELLEME: ESP32 kendi agini acar (SIERRA-nnnn, WPA2). Ag no
+//  KABLOSUZ GUNCELLEME: ESP32 kendi agini acar (TRIP-nnnn, WPA2). Ag no
 //  ve 8 haneli sifre ilk acilista rastgele uretilir, NVS'te kalir, ekranda
 //  yazar. Acikken:
 //    - ArduinoOTA: Mac bu aga baglanip 192.168.4.1'e yazilim yukler
@@ -17,7 +17,7 @@
 //      (kilavuz "0xAA 02 mode serial port update 32.ICL"). /ekran_bitti ekrani yeniden baslatir.
 //      0..103. bloklar (yazi tipi, sistem) yazilmaz; yanlis yazilirsa SD kartla geri donulur.
 //    Hotspot / ev WiFi'si ayarliysa ayni anda ona da baglanir (AP + STA): Mac internetten kopmadan
-//    sierra.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir. WiFi'den yazilim yuklenince
+//    trip.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir. WiFi'den yazilim yuklenince
 //    ESP32 yeniden baslar ve mod 5 dk acik kalir (NVS "gunc_sonra"); ekran dosyasi yazilinca da 5 dk.
 //    Arka arkaya yuklemede ayarlardan tekrar acmak gerekmez. Mod acikken ESP32 beklenmedik sekilde
 //    yeniden baslarsa (guc dususu, cokme) mod yine 5 dk acik doner (NVS "gunc_acik").
@@ -115,12 +115,12 @@ static String htmlKacis(const char *s) {
 
 static void webAna() {
   String h = F("<!DOCTYPE html><html lang=tr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-               "<title>Sierra</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;margin:20px;"
+               "<title>ESP32 Trip Computer</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;margin:20px;"
                "max-width:480px}h2{font-size:20px}.k{background:#15191d;padding:14px;border-radius:12px;margin:14px 0}label{color:#9aa1aa;"
                "font-size:14px;display:block;margin-top:10px}input[type=text],input[type=password]{font-size:17px;padding:10px;width:100%;"
                "box-sizing:border-box;border-radius:8px;border:1px solid #333;background:#0b0d10;color:#eee}button{font-size:17px;"
                "padding:12px;width:100%;margin-top:14px;border:0;border-radius:8px;background:#e0262e;color:#fff;font-weight:600}"
-               "p{color:#777;font-size:13px}</style></head><body><h2>Sierra yol bilgisayari</h2><div class=k>");
+               "p{color:#777;font-size:13px}</style></head><body><h2>ESP32 Trip Computer</h2><div class=k>");
   h += "Yazilim surumu: " + surumYazi();
   if (korumaDeneniyor()) h += F(" (yeni: 60 sn sorunsuz calisinca kalici olur)");
   if (korumaGeriAlinan()[0]) h += "<br><b style='color:#e0262e'>Geri alinan guncelleme: " + String(korumaGeriAlinan()) +
@@ -131,7 +131,7 @@ static void webAna() {
   h += "<br>Hotspot: " + (wifiSsid[0] ? htmlKacis(wifiSsid) : String("ayarlanmadi"));
   h += String("<br>Hava durumu: ") + (havaAcik ? "acik" : "kapali");
   if (havaNet.gecerli && havaNetMs) h += "<br>Son hava: " + String(havaNet.sicaklikC, 1) + " C, " + String((millis() - havaNetMs) / 60000) + " dk once";
-  if (WiFi.status() == WL_CONNECTED) h += "<br>WiFi'de: " + WiFi.localIP().toString() + " (sierra.local)";
+  if (WiFi.status() == WL_CONNECTED) h += "<br>WiFi'de: " + WiFi.localIP().toString() + " (trip.local)";
   h += F("</div><form method=post action=/kaydet class=k><label>WiFi adi (telefon hotspot'u ya da ev WiFi'si)</label><input type=text name=ssid maxlength=32 value='");
   h += htmlKacis(wifiSsid);
   h += F("'><label>Hotspot sifresi (bos birakirsan eskisi kalir)</label><input type=password name=sifre maxlength=64>"
@@ -147,9 +147,9 @@ static void webAna() {
          "performans dereceleri de (masadaki demo verisini tasimak istemiyorsan bos birak)</label>"
          "<button>Yukle ve yeniden baslat</button></form></div>"
          "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p>"
-         "<p>Sierra Trip Computer &copy; 2026 Arda. GNU GPL v3 (ya da sonraki surumu) ile lisanslidir: kopyalayabilir, "
+         "<p>ESP32 Trip Computer &copy; 2026 Arda. GNU GPL v3 (ya da sonraki surumu) ile lisanslidir: kopyalayabilir, "
          "degistirebilir ve dagitabilirsin; hicbir garanti verilmez. Kaynak kod ve lisans metni: "
-         "<a href='https://github.com/arypak/sierra-trip-computer' style='color:#4a9eff'>github.com/arypak/sierra-trip-computer</a></p></body></html>");
+         "<a href='https://github.com/arypak/esp32-trip-computer' style='color:#4a9eff'>github.com/arypak/esp32-trip-computer</a></p></body></html>");
   web.send(200, "text/html; charset=utf-8", h);
 }
 
@@ -397,7 +397,7 @@ void guncellemeModu(bool ac) {
     WiFi.mode(wifiSsid[0] ? WIFI_AP_STA : WIFI_AP);
     WiFi.softAP(apAd, sifre);
     if (wifiSsid[0]) WiFi.begin(wifiSsid, wifiSifre);     // ayni anda ev WiFi'si / hotspot (Mac internetten kopmasin)
-    ArduinoOTA.setHostname("sierra");
+    ArduinoOTA.setHostname("trip");
     ArduinoOTA.onStart(otaBasladi);
     ArduinoOTA.onProgress(otaIlerledi);
     ArduinoOTA.onEnd(otaBitti);
@@ -543,7 +543,7 @@ void baglantiBaslat() {
     uiPrefs.putUShort("ap_no", apNo);
     uiPrefs.putULong("ap_sifre", apSifre);
   }
-  snprintf(apAd, sizeof apAd, "SIERRA-%u", apNo);
+  snprintf(apAd, sizeof apAd, "TRIP-%u", apNo);
   havaAcik = uiPrefs.getUChar("hava", 0) == 1;
   if (uiPrefs.isKey("wifi_ssid"))  uiPrefs.getString("wifi_ssid", wifiSsid, sizeof wifiSsid);
   if (uiPrefs.isKey("wifi_sifre")) uiPrefs.getString("wifi_sifre", wifiSifre, sizeof wifiSifre);
@@ -574,7 +574,7 @@ void baglantiGuncelle(unsigned long now) {
     bool b = WiFi.status() == WL_CONNECTED;
     if (b != staBagli) {
       staBagli = b;
-      if (b) Serial.printf("[wifi] %s agina baglandi: %s (sierra.local)\n", wifiSsid, WiFi.localIP().toString().c_str());
+      if (b) Serial.printf("[wifi] %s agina baglandi: %s (trip.local)\n", wifiSsid, WiFi.localIP().toString().c_str());
     }
   }
 

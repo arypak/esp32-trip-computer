@@ -1,6 +1,6 @@
 ---
 name: yukle
-description: Sierra trip computer sketch'ini derleyip USB'ye bağlı ESP32'ye yükler, ardından seri çıktıyı okuyup özetler. Sadece kullanıcı /yukle ile çalıştırır.
+description: Eski TFT sürümünü (car_gauge_demo) derleyip USB'ye bağlı ESP32'ye yükler, ardından seri çıktıyı okuyup özetler. Sadece kullanıcı /yukle ile çalıştırır.
 disable-model-invocation: true
 argument-hint: "[port] [saniye]"
 ---

@@ -1,18 +1,18 @@
 #!/bin/sh
-# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 # Copyright (C) 2026 Arda
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # ESP32 yazilimini WiFi ile yukler (USB kablosuz) ve yeni surumun actigini kontrol eder.
-# Kullanim: ./ota_yukle.sh <derleme_klasoru> [adres] [--onay]        adres varsayilan: sierra.local
+# Kullanim: ./ota_yukle.sh <derleme_klasoru> [adres] [--onay]        adres varsayilan: trip.local
 # ESP32 guncelleme modunda olmali (AYARLAR > BAGLANTI > KABLOSUZ GUNCELLEME). Derleme klasoru
-# arduino-cli --build-path ile verilen yer (icinde sierra_dwin.ino.bin). Super Mini ve PCB
+# arduino-cli --build-path ile verilen yer (icinde trip_computer.ino.bin). Super Mini ve PCB
 # ayri derlenir; yanlis kartin yazilimi yuklenirse PCB derlemesi Super Mini'yi USB host'a alir.
 # Yeni surum ilk 60 sn "deneniyor"dur: o sure dolmadan yeniden baslarsa cihaz eski surume doner
-# (firmware/sierra_dwin/koruma.ino). --onay verilirse betik bu 60 sn'yi de bekleyip sonucu soyler.
+# (firmware/trip_computer/koruma.ino). --onay verilirse betik bu 60 sn'yi de bekleyip sonucu soyler.
 set -e
 B="$1"
-A="sierra.local"
+A="trip.local"
 ONAY=0
 for x in "$2" "$3"; do
   case "$x" in --onay) ONAY=1 ;; "") ;; *) A="$x" ;; esac

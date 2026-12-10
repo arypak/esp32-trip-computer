@@ -1,8 +1,11 @@
-# Sierra Trip Computer
+# ESP32 Trip Computer
 
-A trip computer for the Ford Sierra. It reads live engine data from a Spark Core-8 (VEMS) ECU over USB and shows it on a
-4.3" DWIN touch display. It runs on an ESP32-S3 with GPS on a custom carrier board; the firmware, the display design and
-the PCB are all in this repository.
+![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue) ![ESP32-S3](https://img.shields.io/badge/ESP32--S3-Arduino-e7352c) ![Display: DWIN 4.3"](https://img.shields.io/badge/display-DWIN%204.3%22-orange)
+
+A trip computer for cars with a Spark Core-8 (VEMS) engine ECU. It reads live engine data over USB and shows it on a 4.3"
+DWIN touch display, together with GPS, a performance meter and data logging. It runs on an ESP32-S3 on a custom carrier
+board; the firmware, the display design and the PCB are all in this repository. It was developed for the author's Ford
+Sierra, and the boot animation shows that car.
 
 **Türkçe:** [README.tr.md](README.tr.md)
 
@@ -52,7 +55,7 @@ the PCB are all in this repository.
 
 | Folder | Contents |
 |---|---|
-| [`firmware/sierra_dwin`](firmware/sierra_dwin) | Main firmware |
+| [`firmware/trip_computer`](firmware/trip_computer) | Main firmware |
 | [`firmware/libraries/SparkEcu`](firmware/libraries/SparkEcu) | Shared library: ECU, GPS, performance meter, sun/distance/barometer maths, with tests that run on a Mac |
 | [`firmware/legacy`](firmware/legacy) | Earlier versions: ESP32 with a 2.8" TFT, OLED, first experiments |
 | [`display`](display) | DWIN display file generator (`uretici/`), design drafts, the first DGUS experiment |
@@ -64,12 +67,12 @@ the PCB are all in this repository.
 You need [arduino-cli](https://arduino.github.io/arduino-cli/) and Espressif's ESP32 Arduino core (3.3.x).
 
 ```bash
-arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" --libraries firmware/libraries --build-path build/pcb firmware/sierra_dwin
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" --libraries firmware/libraries --build-path build/pcb firmware/trip_computer
 ```
 
 - Flash the first time over USB, through the ESP32's "COM" USB-C port. After that, over WiFi: turn on
   AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME (settings > connection > wireless update) on the display, then run
-  `display/uretici/ota_yukle.sh build/pcb sierra.local --onay`. The script waits until the new version has confirmed itself.
+  `display/uretici/ota_yukle.sh build/pcb trip.local --onay`. The script waits until the new version has confirmed itself.
 - Bench test without an ECU (ESP32-S3 Super Mini, display on GPIO4/5): FQBN
   `esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs`, plus
   `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. A long press in the middle of the screen starts the demo.
@@ -83,10 +86,10 @@ Needs macOS with the Xcode command line tools (Swift) and Python 3 with Pillow.
 cd display/uretici
 ./uret.sh /tmp/dwin                          # generate all display files into /tmp/dwin/DWIN_SET
 ./kart_yaz.sh "/Volumes/NO NAME" /tmp/dwin   # write them to the SD card
-python3 wifi_yaz.py /tmp/dwin sierra.local   # or without an SD card, over WiFi (in update mode)
+python3 wifi_yaz.py /tmp/dwin trip.local   # or without an SD card, over WiFi (in update mode)
 ```
 
-`uret.sh` also rewrites the address table the firmware uses (`firmware/sierra_dwin/dwin_arayuz.h`).
+`uret.sh` also rewrites the address table the firmware uses (`firmware/trip_computer/dwin_arayuz.h`).
 
 ### Tests
 

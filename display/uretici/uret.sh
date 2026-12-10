@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sierra Trip Computer - https://github.com/arypak/sierra-trip-computer
+# ESP32 Trip Computer - https://github.com/arypak/esp32-trip-computer
 # Copyright (C) 2026 Arda
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -14,4 +14,4 @@ mkdir -p "$B"
 "$B/acilis" "$B"
 /usr/bin/swiftc -O arayuz.swift -o "$B/arayuz"
 "$B/arayuz" "$B"
-/usr/bin/python3 paketle.py "$B" "$B/DWIN_SET" ../../firmware/sierra_dwin/dwin_arayuz.h
+/usr/bin/python3 paketle.py "$B" "$B/DWIN_SET" ../../firmware/trip_computer/dwin_arayuz.h

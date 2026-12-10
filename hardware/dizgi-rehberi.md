@@ -1,13 +1,13 @@
-# Sierra Trip v2-S3 dizgi rehberi
+# ESP32 Trip Computer: v2-S3 kartı dizgi rehberi
 
 Kart: 94,6 × 99,2 mm, iki katman, bütün parçalar delikli. Parça adları kartın üstünde yazıyor.
 Parça listesi: `parca-listesi.csv` (Excel'de açılır). Nereden alınacağı: `alisveris-listesi.md`.
 
 ## Kartı sipariş etme
 
-Üretim dosyası: `gerber/sierratripcomputer_v2_s3_r2_gerber.zip` (sürüm R2; 15 Kasım 2026'da üretildi; kartla
+Üretim dosyası: `gerber/esp32-trip-computer_v2_s3_r2_gerber.zip` (sürüm R2; 15 Kasım 2026'da üretildi; kartla
 karşılaştırıldı: 186 delik + 8 geçiş deliği, çerçeve 94,61 × 99,19 mm). Zip dosyasını olduğu gibi yükle.
-Kartın EasyEDA Pro kaynağı `easyeda/sierratripcomputer_v2_s3_r2.epro`. Seçenekler: 2 katman, kalınlık 1,6 mm,
+Kartın EasyEDA Pro kaynağı `easyeda/esp32-trip-computer_v2_s3_r2.epro`. Seçenekler: 2 katman, kalınlık 1,6 mm,
 bakır 1 oz, yüzey kaplaması HASL; renk ve adet sana kalmış. Kart 100 × 100 mm'nin altında olduğu için en ucuz dilime
 girer. Yükledikten sonra sitenin gösterdiği önizlemede kartın iki yüzüne bak; bir uyarı çıkarsa sipariş vermeden önce
 sor. Karta sonradan bir değişiklik yapılırsa bu dosya yeniden üretilmelidir.
