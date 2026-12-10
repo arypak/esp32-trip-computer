@@ -6,12 +6,23 @@
 //  GPS'ten hiz, konum, rakim, uydu. Satir 39 bayt (ikili), saatte ~1,4 MB.
 //  Her surus ayri dosya /kayit/kNNNNN.srk (NNNNN: NVS "kayit_no"): ECU verisi gelince baslar, 5 sn
 //  kesilince kapanir. Demo modunda da kaydeder (baslikta isaretli; masada denemek icin).
+//  Uzun surus parcalara bolunur: dosya bolumun 1/4'une ulasinca (PCB ~1 sa 45 dk, Super Mini ~80 sn)
+//  kapanir, surus yeni dosyada surer (baslikta parca no, listede "devam"). Boylece en eski parca silinip
+//  yer acilabilir; tek surus hafizayi doldurup kaydi durduramaz (1.1.1'de 128 KB'yi doldurup bozuyordu).
 //
 //  Dosya sistemi LittleFS (ani guc kesilmesine dayanikli), ESP32 flash'inin veri bolumunde: PCB'de
 //  "ffat" (9,9 MB, ~7 saat), Super Mini'de "spiffs" (128 KB, ~5 dk). Bolum etiketle degil dogrudan
 //  verilir (alt tipi fat olsa da). Baglama / ilk bicimlendirme ayri gorevde: acilis beklemez.
 //  Tampon 3 sn'de bir kalici yazilir (fsync): kontak kapaninca en fazla son 3 sn gider.
-//  Doluluk %85'i gecince en eski kayitlar silinir (%70'e inene kadar; acik kayit silinmez).
+//  Doluluk %85'i gecince en eski kayitlar silinir (%70'e inene kadar; acik kayit silinmez). Doluluk
+//  dakikada bir olculur, arada yazilan bayt sayilir: %85'e yaklasinca hemen olculur.
+//  Yazma hatasinda dosya kapanir, 30 sn sonra yeni parca acilir: yarim yazilan satir sonraki satirlari
+//  kaydirip bozmasin (1.1.1'de hafiza dolunca boyle oldu).
+//
+//  GPS saati: dosya acilirken saat biliniyorsa basliga hemen yazilir. Sonradan gelirse baslik yeniden
+//  yazilir, ama yalniz dosya 16 KB'tan kucukken: LittleFS dosyanin basini degistirince dosyanin geri
+//  kalanini da kopyalar (buyuk dosyada saniyeler surer). Daha buyukse yeni parca acilir. Baslik bellekte
+//  tutulur (dosya "wb" acik, geri okunamaz; 1.1.1 okumaya calisip basligi sifirliyordu).
 //
 //  Indirme (guncelleme modunda, baglanti.ino'daki web sunucusu): http://sierra.local/kayit
 //    bicim=csv  Excel (Turkce): ; ayirici, virgul ondalik
@@ -25,15 +36,28 @@ static volatile uint8_t kayitFs = 0;           // 0 hazirlaniyor, 1 hazir, 2 yok
 static bool          kayitAcik = true;         // NVS "kayit"
 static FILE         *kayitDosya = nullptr;
 static uint32_t      kayitNo = 0;              // acik dosya
-static unsigned long kayitBasMs = 0, kayitSonCerceveMs = 0, kayitYazMs = 0, kayitYerMs = 0;
+static KayitBaslik   kayitBas;                 // acik dosyanin basligi
+static unsigned long kayitBasMs = 0, kayitSurusBasMs = 0, kayitSonCerceveMs = 0, kayitYazMs = 0;
+static unsigned long kayitYerMs = 0, kayitHataMs = 0;
 static uint32_t      kayitSatirSay = 0;
-static bool          kayitZamanYazildi = false;
+static bool          kayitZamanYazildi = false, kayitHata = false;
+static uint8_t       kayitSonrakiParca = 0;    // 0 yeni surus, >0 ayni surusun devami
 static uint8_t       kayitTampon[2048];
 static size_t        kayitTamponBoy = 0;
 static size_t        kayitToplam = 0, kayitKullanilan = 0;
+static size_t        kayitYazilan = 0;         // son doluluk olcumunden beri yazilan bayt
+static uint32_t      kayitEnYeni = 0;          // diskteki en buyuk kayit numarasi
 static uint16_t      kayitAdet = 0;
 
+static const size_t  KAYIT_ZAMAN_SINIR = 16384;   // GPS saati gec gelirse baslik bu boya kadar yeniden yazilir
+
 static void kayitYolu(char *b, size_t n, uint32_t no) { snprintf(b, n, "/kayit/k%05lu.srk", (unsigned long)no); }
+
+// "kNNNNN.srk" mi (sscanf "k%lu.srk" sondaki ".srk"i denetlemez)
+static bool kayitAdi(const char *ad, unsigned long &no) {
+  char son[8];
+  return sscanf(ad, "k%lu%7s", &no, son) == 2 && strcmp(son, ".srk") == 0;
+}
 
 static void kayitFsGorev(void *) {
   const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "ffat");
@@ -59,19 +83,18 @@ void kayitBaslat() {
   xTaskCreatePinnedToCore(kayitFsGorev, "kayitfs", 8192, nullptr, 1, nullptr, 0);
 }
 
-// Kayit dosyalari: en eski ve en yeni numara, adet
+// Kayit dosyalari: silinebilecek en eski (acik dosya haric) ve en yeni numara, adet
 static void kayitTara(uint32_t &enEski, uint32_t &enYeni, uint16_t &adet) {
   enEski = UINT32_MAX; enYeni = 0; adet = 0;
   DIR *d = opendir("/kayit");
   if (!d) return;
   struct dirent *e;
+  unsigned long no;
   while ((e = readdir(d)) != nullptr) {
-    unsigned long no;
-    if (sscanf(e->d_name, "k%lu.srk", &no) == 1) {
-      adet++;
-      if (no < enEski) enEski = no;
-      if (no > enYeni) enYeni = no;
-    }
+    if (!kayitAdi(e->d_name, no)) continue;
+    adet++;
+    if (no > enYeni) enYeni = no;
+    if (no < enEski && !(kayitDosya && no == kayitNo)) enEski = no;
   }
   closedir(d);
 }
@@ -80,81 +103,124 @@ static void kayitTara(uint32_t &enEski, uint32_t &enYeni, uint16_t &adet) {
 static void kayitYerKontrol() {
   if (!kayitBolum) return;
   esp_littlefs_partition_info(kayitBolum, &kayitToplam, &kayitKullanilan);
-  uint32_t eski, yeni;
-  kayitTara(eski, yeni, kayitAdet);
+  kayitYazilan = 0;
+  uint32_t eski;
+  kayitTara(eski, kayitEnYeni, kayitAdet);
   if (!kayitToplam || kayitKullanilan * 100 <= kayitToplam * 85) return;
-  while (kayitAdet > 0 && kayitKullanilan * 100 > kayitToplam * 70) {
-    if (kayitDosya && eski == kayitNo) break;
+  while (eski != UINT32_MAX && kayitKullanilan * 100 > kayitToplam * 70) {
     char yol[32];
     kayitYolu(yol, sizeof yol, eski);
-    unlink(yol);
+    if (unlink(yol) != 0) { Serial.printf("[kayit] silinemedi: %s\n", yol); break; }
     Serial.printf("[kayit] yer acmak icin silindi: %s\n", yol);
     esp_littlefs_partition_info(kayitBolum, &kayitToplam, &kayitKullanilan);
-    kayitTara(eski, yeni, kayitAdet);
+    kayitTara(eski, kayitEnYeni, kayitAdet);
   }
 }
 
-static void kayitBosalt(bool kalici) {
-  if (!kayitDosya) return;
-  if (kayitTamponBoy) { fwrite(kayitTampon, 1, kayitTamponBoy, kayitDosya); kayitTamponBoy = 0; }
-  if (kalici) { fflush(kayitDosya); fsync(fileno(kayitDosya)); }
+// Tampondaki satirlari dosyaya yaz; kalici: flash'a da (fsync). Hata olursa kayitHata (kayitGuncelle kapatir).
+static bool kayitBosalt(bool kalici) {
+  if (!kayitDosya || kayitHata) return false;
+  if (kayitTamponBoy) {
+    size_t n = fwrite(kayitTampon, 1, kayitTamponBoy, kayitDosya);
+    kayitYazilan += n;
+    if (n != kayitTamponBoy) kayitHata = true;
+    kayitTamponBoy = 0;
+  }
+  if (!kayitHata && kalici && (fflush(kayitDosya) != 0 || fsync(fileno(kayitDosya)) != 0)) kayitHata = true;
+  return !kayitHata;
 }
 
-static void kayitKapat() {
+static void kayitKapat(const char *neden) {
   if (!kayitDosya) return;
   kayitBosalt(true);
   fclose(kayitDosya);
   kayitDosya = nullptr;
-  Serial.printf("[kayit] bitti: k%05lu, %lu satir (%lu sn)\n", (unsigned long)kayitNo, (unsigned long)kayitSatirSay,
+  Serial.printf("[kayit] %s: k%05lu, %lu satir (%lu sn)\n", neden, (unsigned long)kayitNo, (unsigned long)kayitSatirSay,
                 (unsigned long)(kayitSatirSay / 10));
 }
 
-static void kayitAc() {
-  kayitYerKontrol();
-  kayitNo = uiPrefs.getULong("kayit_no", 0) + 1;
-  uiPrefs.putULong("kayit_no", kayitNo);
-  char yol[32];
-  kayitYolu(yol, sizeof yol, kayitNo);
-  kayitDosya = fopen(yol, "wb");
-  if (!kayitDosya) { Serial.printf("[kayit] acilamadi: %s\n", yol); return; }
-  KayitBaslik b = {};
-  memcpy(b.imza, "SRK1", 4);
-  b.surum = 1;
-  b.satirBoy = sizeof(KayitSatir);
-  b.demo = demoMode ? 1 : 0;
-  fwrite(&b, sizeof b, 1, kayitDosya);
-  kayitBasMs = millis();
-  kayitYazMs = kayitBasMs;
-  kayitSatirSay = 0;
-  kayitZamanYazildi = false;
-  kayitTamponBoy = 0;
-  kayitAdet++;
-  Serial.printf("[kayit] basladi: %s%s\n", yol, demoMode ? " (demo)" : "");
+// Ayni surus yeni dosyada devam edecek (parca doldu, saat geldi, yazma hatasi)
+static void kayitParcaKapat(const char *neden) {
+  uint8_t p = kayitBas.parca;
+  kayitKapat(neden);
+  kayitSonrakiParca = p < 255 ? p + 1 : 255;
 }
 
-// Ilk gecerli GPS saatini basliga yaz (dosya acik, tampon once yazilir)
-static void kayitZamanYaz(const GpsOrnek &o, uint32_t ms) {
-  kayitBosalt(false);
-  KayitBaslik b;
-  fflush(kayitDosya);
-  fseek(kayitDosya, 0, SEEK_SET);
-  if (fread(&b, sizeof b, 1, kayitDosya) != 1) memset(&b, 0, sizeof b);
-  b.zamanVar = 1;
-  b.yil = o.yil; b.ay = o.ay; b.gun = o.gun; b.saat = o.saat; b.dakika = o.dakika; b.saniye = o.saniye;
-  b.zamanMs = ms;
-  fseek(kayitDosya, 0, SEEK_SET);
-  fwrite(&b, sizeof b, 1, kayitDosya);
-  fseek(kayitDosya, 0, SEEK_END);
+static void kayitZamanDoldur(const GpsOrnek &o, uint32_t ms) {
+  kayitBas.zamanVar = 1;
+  kayitBas.yil = o.yil; kayitBas.ay = o.ay; kayitBas.gun = o.gun;
+  kayitBas.saat = o.saat; kayitBas.dakika = o.dakika; kayitBas.saniye = o.saniye;
+  kayitBas.zamanMs = ms;
   kayitZamanYazildi = true;
+}
+
+// zaman: GPS saati biliniyorsa son ornek (basliga hemen yazilir)
+static void kayitAc(unsigned long now, const GpsOrnek *zaman) {
+  kayitYerKontrol();
+  uint8_t parca = kayitSonrakiParca;
+  kayitSonrakiParca = 0;
+  uint32_t no = max<uint32_t>(uiPrefs.getULong("kayit_no", 0), kayitEnYeni) + 1;   // NVS silinse de eski dosyayi ezme
+  char yol[32];
+  kayitYolu(yol, sizeof yol, no);
+  kayitDosya = fopen(yol, "wb");
+  if (!kayitDosya) {
+    Serial.printf("[kayit] acilamadi: %s\n", yol);
+    kayitHataMs = now | 1;                    // her pakette denenmesin (30 sn)
+    return;
+  }
+  setvbuf(kayitDosya, nullptr, _IONBF, 0);    // kendi tamponumuz var; hata hemen gorulsun
+  uiPrefs.putULong("kayit_no", no);
+  kayitNo = no;
+  kayitHata = false;
+  memset(&kayitBas, 0, sizeof kayitBas);
+  memcpy(kayitBas.imza, "SRK1", 4);
+  kayitBas.surum = 1;
+  kayitBas.satirBoy = sizeof(KayitSatir);
+  kayitBas.demo = demoMode ? 1 : 0;
+  kayitBas.parca = parca;
+  kayitZamanYazildi = false;
+  if (zaman) kayitZamanDoldur(*zaman, 0);
+  if (fwrite(&kayitBas, sizeof kayitBas, 1, kayitDosya) != 1) kayitHata = true;
+  kayitYazilan += sizeof kayitBas;
+  kayitBasMs = now;
+  if (parca == 0) kayitSurusBasMs = now;
+  kayitYazMs = now;
+  kayitSatirSay = 0;
+  kayitTamponBoy = 0;
+  kayitAdet++;
+  Serial.printf("[kayit] basladi: %s%s%s%s\n", yol, parca ? " (devam)" : "", demoMode ? " (demo)" : "",
+                kayitZamanYazildi ? " (saat var)" : "");
+}
+
+// GPS saati dosya acildiktan sonra geldi: basligi yeniden yaz (yalniz kucuk dosyada, kayitCerceve bakar)
+static void kayitZamanYaz(const GpsOrnek &o, uint32_t ms) {
+  kayitZamanDoldur(o, ms);
+  if (!kayitBosalt(false)) return;
+  fseek(kayitDosya, 0, SEEK_SET);
+  if (fwrite(&kayitBas, sizeof kayitBas, 1, kayitDosya) != 1) kayitHata = true;
+  fseek(kayitDosya, 0, SEEK_END);
+  Serial.println("[kayit] GPS saati basliga yazildi");
 }
 
 // Her yeni ECU paketinde (gercek ya da demo)
 void kayitCerceve() {
   if (!kayitAcik || kayitFs != 1) return;
-  if (!kayitDosya) kayitAc();
-  if (!kayitDosya) return;
   unsigned long now = millis();
   kayitSonCerceveMs = now;
+  GpsOrnek o;
+  bool gps = gpsSonOrnek(o);
+  bool zamanVar = gps && o.zamanGecerli && gpsAlive();
+  if (kayitDosya) {
+    size_t boy = sizeof(KayitBaslik) + (size_t)kayitSatirSay * sizeof(KayitSatir);
+    if (kayitToplam && boy + sizeof(KayitSatir) > kayitToplam / 4) kayitParcaKapat("parca doldu");
+    else if (zamanVar && !kayitZamanYazildi && boy > KAYIT_ZAMAN_SINIR) kayitParcaKapat("GPS saati geldi, yeni parca");
+  }
+  if (!kayitDosya) {
+    if (kayitHataMs && (long)(now - kayitHataMs) < 30000) return;
+    kayitHataMs = 0;
+    kayitAc(now, zamanVar ? &o : nullptr);
+    if (!kayitDosya) return;
+  }
   KayitSatir s;
   s.ms       = now - kayitBasMs;
   s.rpm      = (uint16_t)constrain(getRPM(), 0, 65535);
@@ -173,8 +239,6 @@ void kayitCerceve() {
   s.bitler   = frame[2] | (((frame[47] >> 2) & 1) << 8);
   float lph  = fuelConfigured() ? getFuelRateLph() : NAN;
   s.yakit100 = isnan(lph) ? 0xFFFF : (uint16_t)constrain(lroundf(lph * 100), 0L, 65534L);
-  GpsOrnek o;
-  bool gps = gpsSonOrnek(o);
   if (gps && o.fix && gpsHasFix()) {
     s.hiz10  = (uint16_t)constrain(lroundf(o.hizMs * 36.0f), 0L, 65534L);
     s.enlem  = (int32_t)llround(o.enlem * 1e7);
@@ -185,7 +249,7 @@ void kayitCerceve() {
     s.hiz10 = 0xFFFF; s.enlem = 0; s.boylam = 0; s.rakim = 0;
     s.uydu  = gpsSatellites();
   }
-  if (!kayitZamanYazildi && gps && o.zamanGecerli && gpsAlive()) kayitZamanYaz(o, s.ms);
+  if (!kayitZamanYazildi && zamanVar) kayitZamanYaz(o, s.ms);
   memcpy(kayitTampon + kayitTamponBoy, &s, sizeof s);
   kayitTamponBoy += sizeof s;
   kayitSatirSay++;
@@ -194,16 +258,38 @@ void kayitCerceve() {
 
 void kayitGuncelle(unsigned long now) {
   if (kayitFs != 1) return;
-  if (kayitDosya && (long)(now - kayitSonCerceveMs) > 5000) kayitKapat();          // veri kesildi (damga now'dan yeni olabilir)
+  // Damgalar now'dan yeni olabilir: hep isaretli karsilastir
+  if (kayitHata) {                                    // yazilamadi: kapat, yer ac, 30 sn sonra yeni parca
+    kayitParcaKapat("yazilamadi");
+    kayitHata = false;
+    kayitHataMs = now | 1;
+    kayitYerMs = 0;
+  }
+  if (kayitDosya && (long)(now - kayitSonCerceveMs) > 5000) kayitKapat("bitti");   // veri kesildi
+  if (!kayitDosya && kayitSonrakiParca && (long)(now - kayitSonCerceveMs) > 5000) kayitSonrakiParca = 0;
   if (kayitDosya && (long)(now - kayitYazMs) >= 3000) { kayitYazMs = now; kayitBosalt(true); }
-  if (kayitYerMs == 0 || now - kayitYerMs >= 60000) { kayitYerMs = now | 1; kayitYerKontrol(); }
+  // Doluluk dakikada bir; arada yazilanla %85'e yaklasinca hemen (en sik 2 sn'de bir)
+  bool yaklasti = kayitToplam && (kayitKullanilan + kayitYazilan + 4096) * 100 > kayitToplam * 85;
+  if (kayitYerMs == 0 || (long)(now - kayitYerMs) >= 60000 || (yaklasti && (long)(now - kayitYerMs) >= 2000)) {
+    kayitYerMs = now | 1;
+    kayitYerKontrol();
+  }
 }
 
 void kayitAcKapa() {
   kayitAcik = !kayitAcik;
   uiPrefs.putUChar("kayit", kayitAcik ? 1 : 0);
-  if (!kayitAcik) kayitKapat();
+  if (!kayitAcik) { kayitKapat("kapatildi"); kayitSonrakiParca = 0; }
   Serial.printf("[kayit] %s\n", kayitAcik ? "acik" : "kapali");
+}
+
+// USB seriden "kayit" (masada deneme)
+void kayitDurumYaz() {
+  Serial.printf("[kayit] %s, hafiza %u/%u KB (%%%u), %u dosya", kayitFs == 1 ? "hazir" : kayitFs ? "yok" : "hazirlaniyor",
+                (unsigned)((kayitKullanilan + kayitYazilan) / 1024), (unsigned)(kayitToplam / 1024),
+                kayitToplam ? (unsigned)((uint64_t)min(kayitKullanilan + kayitYazilan, kayitToplam) * 100 / kayitToplam) : 0u, kayitAdet);
+  if (kayitDosya) Serial.printf(", acik k%05lu parca %u, %lu satir\n", (unsigned long)kayitNo, kayitBas.parca, (unsigned long)kayitSatirSay);
+  else Serial.println(", acik dosya yok");
 }
 
 // AYARLAR > KAYIT ekrani
@@ -211,13 +297,14 @@ void kayitYaz() {
   yazD(VP_KAYIT_ANAHTAR, kayitAcik ? 1 : 0);
   uint8_t d = !kayitAcik ? 1 : kayitFs == 0 ? 4 : kayitFs == 2 ? 5 : kayitDosya ? 3 : 2;
   yazD(VP_KAYIT_DURUM, d);
-  uint32_t sn = kayitDosya ? (millis() - kayitBasMs) / 1000 : 0;
+  uint32_t sn = kayitDosya ? (millis() - kayitSurusBasMs) / 1000 : 0;      // surusun tamami (parcalar dahil)
   yazD(VP_KAYIT_DK, (uint16_t)min<uint32_t>(sn / 60, 999));
   yazD(VP_KAYIT_SN0, (sn % 60) / 10);
   yazD(VP_KAYIT_SN1, sn % 10);
   yazD(VP_KAYIT_ADET, kayitAdet);
-  yazD(VP_KAYIT_DOLULUK, kayitToplam ? (uint16_t)((uint64_t)kayitKullanilan * 100 / kayitToplam) : 0);
-  float bosSaat = kayitToplam ? (float)(kayitToplam - kayitKullanilan) / (sizeof(KayitSatir) * 10.0f * 3600.0f) : 0.0f;
+  size_t dolu = min(kayitKullanilan + kayitYazilan, kayitToplam);
+  yazD(VP_KAYIT_DOLULUK, kayitToplam ? (uint16_t)((uint64_t)dolu * 100 / kayitToplam) : 0);
+  float bosSaat = kayitToplam ? (float)(kayitToplam - dolu) / (sizeof(KayitSatir) * 10.0f * 3600.0f) : 0.0f;
   yazD(VP_KAYIT_BOS_SAAT, (uint16_t)lroundf(min(bosSaat, 99.9f) * 10));
 }
 
@@ -310,25 +397,36 @@ static void kayitIndir() {
 }
 
 static void kayitSayfa() {
-  struct Ozet { uint32_t no; uint32_t boy; KayitBaslik b; };
+  struct Ozet { uint32_t no; uint32_t boy; uint32_t satir; KayitBaslik b; };
   static Ozet liste[64];
   uint16_t n = 0;
   DIR *d = opendir("/kayit");
   if (d) {
     struct dirent *e;
-    while ((e = readdir(d)) != nullptr && n < 64) {
-      unsigned long no;
-      if (sscanf(e->d_name, "k%lu.srk", &no) != 1) continue;
+    unsigned long no;
+    while ((e = readdir(d)) != nullptr) {
+      if (!kayitAdi(e->d_name, no)) continue;
+      uint16_t yer = n;
+      if (n == 64) {                                  // en yeni 64 kayit (dizin ada gore sirali gelir)
+        yer = 0;
+        for (uint16_t i = 1; i < 64; i++) if (liste[i].no < liste[yer].no) yer = i;
+        if (no < liste[yer].no) continue;
+      }
       char yol[32];
       kayitYolu(yol, sizeof yol, no);
       struct stat st;
       if (stat(yol, &st) != 0) continue;
-      Ozet &z = liste[n++];
+      if (n < 64) n++;
+      Ozet &z = liste[yer];
       z.no = no;
       z.boy = st.st_size;
+      z.satir = z.boy > sizeof(KayitBaslik) ? (z.boy - sizeof(KayitBaslik)) / sizeof(KayitSatir) : 0;
       memset(&z.b, 0, sizeof z.b);
-      FILE *f = fopen(yol, "rb");
-      if (f) { fread(&z.b, sizeof z.b, 1, f); fclose(f); }
+      if (kayitDosya && no == kayitNo) { z.b = kayitBas; z.satir = kayitSatirSay; }
+      else {
+        FILE *f = fopen(yol, "rb");
+        if (f) { fread(&z.b, sizeof z.b, 1, f); fclose(f); }
+      }
     }
     closedir(d);
   }
@@ -342,16 +440,16 @@ static void kayitSayfa() {
        " kayit. Excel: Turkce Excel'de cift tikla acilir. MSL: MegaLogViewer.</p><table><tr><th>No</th><th>Baslangic</th><th>Sure</th><th>Boyut</th><th>Indir</th></tr>";
   for (uint16_t i = 0; i < n; i++) {
     const Ozet &z = liste[i];
-    uint32_t satir = z.boy > sizeof(KayitBaslik) ? (z.boy - sizeof(KayitBaslik)) / sizeof(KayitSatir) : 0;
+    uint32_t satir = z.satir;
     char bas[40] = "saat yok";
     if (z.b.zamanVar) {
       long t = (long)z.b.saat * 3600 + z.b.dakika * 60 + z.b.saniye - (long)z.b.zamanMs / 1000 + 3 * 3600;
       t = ((t % 86400) + 86400) % 86400;
       snprintf(bas, sizeof bas, "%02u.%02u.%04u %02ld:%02ld", z.b.gun, z.b.ay, z.b.yil, t / 3600, t / 60 % 60);
     }
-    char sat[200];
-    snprintf(sat, sizeof sat, "<tr><td>%lu%s%s</td><td>%s</td><td>%lu dk %02lu sn</td><td>%lu KB</td><td><a href='/kayit/indir?no=%lu&bicim=csv'>Excel</a> &middot; "
-             "<a href='/kayit/indir?no=%lu&bicim=msl'>MSL</a></td></tr>", (unsigned long)z.no, z.b.demo ? " (demo)" : "",
+    char sat[220];
+    snprintf(sat, sizeof sat, "<tr><td>%lu%s%s%s</td><td>%s</td><td>%lu dk %02lu sn</td><td>%lu KB</td><td><a href='/kayit/indir?no=%lu&bicim=csv'>Excel</a> &middot; "
+             "<a href='/kayit/indir?no=%lu&bicim=msl'>MSL</a></td></tr>", (unsigned long)z.no, z.b.parca ? " (devam)" : "", z.b.demo ? " (demo)" : "",
              (kayitDosya && z.no == kayitNo) ? " (suruyor)" : "", bas, (unsigned long)(satir / 600), (unsigned long)(satir / 10 % 60),
              (unsigned long)(z.boy / 1024), (unsigned long)z.no, (unsigned long)z.no);
     h += sat;
@@ -371,7 +469,7 @@ static void kayitSil() {
     char yol[32];
     while ((e = readdir(d)) != nullptr) {
       unsigned long no;
-      if (sscanf(e->d_name, "k%lu.srk", &no) != 1 || (kayitDosya && no == kayitNo)) continue;
+      if (!kayitAdi(e->d_name, no) || (kayitDosya && no == kayitNo)) continue;
       kayitYolu(yol, sizeof yol, no);
       if (unlink(yol) == 0) silinen++;
     }

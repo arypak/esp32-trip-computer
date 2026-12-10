@@ -116,6 +116,16 @@ static bool ecuDataOk() {
 }
 
 
+// Masada deneme (USB seriden "alarmdene"): 60 sn boyunca SU SICAKLIGI sinirin 5 derece ustunde sayilir.
+// Butun zincir calisir: kutu kirmizi yanip soner, ses, uyari LED'i. Ekrandaki deger degismez.
+static unsigned long alarmDeneBitis = 0;
+
+void alarmDeneBaslat() {
+  alarmDeneBitis = millis() + 60000;
+  Serial.println("[alarm] deneme: 60 sn SU SICAKLIGI siniri asmis sayilir");
+}
+
+
 // Alarmin izledigi deger; veri yoksa false
 static bool alarmLive(uint8_t i, float &v) {
 
@@ -128,7 +138,9 @@ static bool alarmLive(uint8_t i, float &v) {
 
   switch (i) {
     case AL_RPM:    v = getRPM();          return true;
-    case AL_CLT:    v = getCLT();          return true;
+    case AL_CLT:    v = getCLT();
+                    if (alarmDeneBitis && (long)(millis() - alarmDeneBitis) < 0 && !isnan(alarmCfg[AL_CLT].high)) v = alarmCfg[AL_CLT].high + 5;
+                    return true;
     case AL_IAT:    v = getIAT();          return true;
     case AL_MAP:    v = getMAP();          return true;
     case AL_DUTY:   v = getInjectorDuty(); return true;

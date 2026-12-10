@@ -73,6 +73,7 @@ void uyariLedBaslat() {
   ledDuty = ledParlaklik();
   ledcWrite(UYARI_LED, ledDuty);
   ledTestBitis = millis() + 1000;
+  Serial.printf("[led] lamba testi (parlaklik %u/255)\n", ledDuty);
 }
 
 void uyariLedGuncelle(unsigned long now) {
@@ -81,7 +82,7 @@ void uyariLedGuncelle(unsigned long now) {
             : alarmKirmiziVar()               ? 1 : 0;
   if (d != ledDurum) {
     ledDurum = d;
-    Serial.printf("[led] %s\n", d == 2 ? "yanip soner" : d == 1 ? "sabit" : "sonuk");
+    Serial.printf("[led] %s (parlaklik %u/255)\n", d == 2 ? "yanip soner" : d == 1 ? "sabit" : "sonuk", d ? ledParlaklik() : 0);
   }
   bool yan = d == 1 || (d == 2 && (millis() / 250) % 2 == 0);       // alarmlar.ino flashStyle ile ayni saat
   uint8_t duty = yan ? ledParlaklik() : 0;

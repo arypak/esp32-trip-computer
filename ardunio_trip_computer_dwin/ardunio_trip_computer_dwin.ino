@@ -112,7 +112,8 @@ struct __attribute__((packed)) KayitBaslik {
   uint16_t yil;
   uint8_t  ay, gun, saat, dakika, saniye;
   uint32_t zamanMs;
-  uint8_t  bos[13];
+  uint8_t  parca;       // 0 surusun ilk dosyasi; 1, 2...: ayni surusun devami (dosya bolumun 1/4'unu asinca)
+  uint8_t  bos[12];
 };
 static_assert(sizeof(KayitBaslik) == 32, "kayit basligi 32 bayt");
 
@@ -1064,6 +1065,9 @@ static void seriKomut() {
       if (strcmp(satir, "gunc") == 0) guncellemeModu(true);
       else if (strcmp(satir, "surum") == 0) Serial.printf("[surum] %d.%d.%d\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA);
       else if (strcmp(satir, "demo") == 0) toggleDemo();
+      else if (strcmp(satir, "sustur") == 0) alarmAcknowledge();     // ust bara kisa dokunusla ayni
+      else if (strcmp(satir, "kayit") == 0) kayitDurumYaz();
+      else if (strcmp(satir, "alarmdene") == 0) alarmDeneBaslat();
       n = 0;
     } else if (n < sizeof satir - 1) {
       satir[n++] = c;

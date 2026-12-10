@@ -5,4 +5,4 @@
 // (YAMA sifirlanir), buyuk degisiklikte ANA'yi.
 #define SURUM_ANA   1
 #define SURUM_ALT   2
-#define SURUM_YAMA  0
+#define SURUM_YAMA  2
