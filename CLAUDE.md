@@ -1,7 +1,8 @@
 # Sierra Trip Computer
 
 Ford Sierra (Spark Core-8 / VEMS ECU) için yol bilgisayarı: ESP32-S3 + DWIN 4.3" dokunmatik ekran, kendi taşıyıcı kartı.
-Açık kaynak (GPL-3.0, `LICENSE`); GitHub'a kullanıcı kendisi Fork uygulamasıyla gönderiyor. Kullanıcıyla Türkçe konuş.
+Açık kaynak (GPL-3.0, `LICENSE`): GitHub'da `arypak/sierra-trip-computer` (herkese açık, dal `main`, 10 Aralık 2026'dan beri).
+Ben sadece commit atarım; GitHub'a kullanıcı kendisi Fork uygulamasıyla gönderir (push etme). Kullanıcıyla Türkçe konuş.
 
 ## Depo düzeni (10 Aralık 2026)
 
