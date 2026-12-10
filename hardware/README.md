@@ -1,44 +1,44 @@
-# Taşıyıcı kart v2-S3 (R2)
+# Carrier board v2-S3 (R2)
 
-ESP32-S3 geliştirme kartını, DWIN ekranı, GPS'i ve ECU'nun USB kablosunu bir araya getiren kart. İki katman,
-94,61 × 99,19 mm, bütün parçalar delikli (elle dizilir). Köşelerde M3 delikler, merkezler arası 87,6 × 92,2 mm.
+Brings the ESP32-S3 dev board, the DWIN display, the GPS module and the ECU's USB cable together. Two layers,
+94.61 × 99.19 mm, all through-hole parts (hand assembly). M3 holes in the corners, 87.6 × 92.2 mm centre to centre.
 
-![Kart](gorseller/s3-kart.png)
+![Board](images/s3-kart.png)
 
-## Dosyalar
+## Files
 
-| Dosya | İçerik |
+| File | Contents |
 |---|---|
-| [`gerber/sierratripcomputer_v2_s3_r2_gerber.zip`](gerber) | Üretim dosyası. PCB sitesine olduğu gibi yüklenir: 2 katman, 1,6 mm, 1 oz bakır, HASL |
-| [`easyeda/sierratripcomputer_v2_s3_r2.epro`](easyeda) | EasyEDA Pro proje dosyası (şema ve kart) |
-| [`dizgi-rehberi.md`](dizgi-rehberi.md) | Sipariş, lehim sırası, ilk enerji, bütün bağlantılar |
-| [`parca-listesi.csv`](parca-listesi.csv) | Parça listesi (Excel'de açılır) |
-| [`alisveris-listesi.md`](alisveris-listesi.md) | Türkiye'de nereden alınacağı (Kasım 2026 fiyatları) |
-| [`kagit-deneme-1e1.pdf`](kagit-deneme-1e1.pdf) | Parçaları kâğıt üstünde denemek için 1:1 ped sayfası |
-| [`gorseller/`](gorseller) | Kart görüntüsü, ekran soketinin çizimi |
+| [`gerber/sierratripcomputer_v2_s3_r2_gerber.zip`](gerber) | Manufacturing files. Upload as they are: 2 layers, 1.6 mm, 1 oz copper, HASL |
+| [`easyeda/sierratripcomputer_v2_s3_r2.epro`](easyeda) | EasyEDA Pro project (schematic and PCB) |
+| [`dizgi-rehberi.md`](dizgi-rehberi.md) | Assembly guide (Turkish): ordering, soldering order, first power-up, every connection |
+| [`parca-listesi.csv`](parca-listesi.csv) | Bill of materials (Turkish, opens in Excel) |
+| [`alisveris-listesi.md`](alisveris-listesi.md) | Where to buy the parts in Turkey (November 2026 prices) |
+| [`kagit-deneme-1e1.pdf`](kagit-deneme-1e1.pdf) | 1:1 pad print for a paper fit test |
+| [`images/`](images) | Board render, drawing of the display connector |
 
-## Bağlantılar
+## Connections
 
-| Soket | Ne bağlanır | ESP32 pini |
+| Connector | Connects to | ESP32 pin |
 |---|---|---|
-| POWER (JST-XH 2 pin) | +12 V kontak beslemesi; kablo üstünde 1 A gecikmeli sigorta | 1N5819 ve P6KE18A korumasından sonra sabit 5 V modül (3 A) |
-| USB1 (USB-A) | ECU'nun FT232R USB kablosu | GPIO19/20 (USB host) |
-| HMI (JST-XH 4 pin, yatık) | DWIN ekran: 5V, GND, RX, TX | 41 → ekranın RX'i, 42 ← ekranın TX'i (R15 = 1 kΩ) |
-| GPS (1×4 dişi) | NEO-M8N modülü; besleme JP1 ile 3,3 V ya da 5 V | 18 ← modülün TX'i, 17 → modülün RX'i |
-| OLED (1×4) | I2C: GND, VCC (3,3 V), SCL, SDA. BME280 gibi sensörler | 9 (SCL), 8 (SDA) |
-| TEMP1, TEMP2, PRESS1, PRESS2 (JST-XH 2 pin) | Sensörler; her kanalda koruma diyotları ve filtre | 4, 5, 6, 7 |
-| EXT (1×8) | 5V, GND, 2, 1, 38, 39, 40, 3V3. Uyarı LED'i pin 2'ye | |
-| J1 (1×14) | Eski 2,8 inç SPI TFT; DWIN ekranla gerekmez | 10–15, 21, 47 |
+| POWER (JST-XH 2-pin) | +12 V switched supply; 1 A slow-blow fuse in the cable | Fixed 5 V module (3 A) after 1N5819 and P6KE18A protection |
+| USB1 (USB-A) | The ECU's FT232R USB cable | GPIO19/20 (USB host) |
+| HMI (JST-XH 4-pin, right angle) | DWIN display: 5V, GND, RX, TX | 41 → display RX, 42 ← display TX (R15 = 1 kΩ) |
+| GPS (1×4 female) | NEO-M8N module; supply 3.3 V or 5 V via JP1 | 18 ← module TX, 17 → module RX |
+| OLED (1×4) | I2C: GND, VCC (3.3 V), SCL, SDA. Sensors such as a BME280 | 9 (SCL), 8 (SDA) |
+| TEMP1, TEMP2, PRESS1, PRESS2 (JST-XH 2-pin) | Sensors; every channel has clamp diodes and a filter | 4, 5, 6, 7 |
+| EXT (1×8) | 5V, GND, 2, 1, 38, 39, 40, 3V3. Warning LED on pin 2 | |
+| J1 (1×14) | Legacy 2.8" SPI TFT; not needed with the DWIN display | 10–15, 21, 47 |
 
-Dikkat:
+Notes:
 
-- **OLED soketinin sırası GND, VCC ile başlar.** Sensör modüllerinin çoğu VCC, GND ile başlar. Modülü sokete doğrudan takma,
-  telleri yazılara göre bağla ya da deliklere lehimle (rehberde anlatılıyor).
-- Sensör girişlerindeki dirençlerin değeri sensörün türüne göre seçilir; seçenekler rehberde.
-- Buzzer devresi (BZ1, Q1, R17, R18, D12) takılmıyor: ses ekranın kendi buzzer'ından geliyor.
-- Ekranın seri hattı 3,3 V seviyeli: R15 = 1 kΩ, R16 boş.
+- **The OLED connector starts with GND, VCC.** Most sensor modules start with VCC, GND. Don't plug a module straight in:
+  wire it by the labels, or solder the wires into the holes (the assembly guide explains how).
+- The resistor values on the sensor inputs depend on the sensor type; the options are in the assembly guide.
+- The buzzer circuit (BZ1, Q1, R17, R18, D12) is left unpopulated: sound comes from the display's own buzzer.
+- The display's serial line is 3.3 V: R15 = 1 kΩ, R16 unpopulated.
 
-## Durum
+## Status
 
-R2 üretildi, henüz dizilip denenmedi. Tasarım kurallarına göre (DRC) hata yok; kartın bağlantıları şemayla birebir aynı
-(56 parça, 39 bağlantı hattı).
+R2 has been manufactured but not yet assembled or tested. The design rule check (DRC) is clean, and the PCB netlist matches
+the schematic (56 parts, 39 nets).

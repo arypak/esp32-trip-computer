@@ -1,115 +1,115 @@
 # Sierra Trip Computer
 
-Ford Sierra için yol bilgisayarı. Spark Core-8 (VEMS) motor beyninden USB ile canlı veri okur ve 4,3 inç DWIN dokunmatik
-ekranda gösterir. ESP32-S3, GPS ve kendi taşıyıcı kartı üzerinde çalışır; yazılım da ekran tasarımı da kart da bu depoda.
+A trip computer for the Ford Sierra. It reads live engine data from a Spark Core-8 (VEMS) ECU over USB and shows it on a
+4.3" DWIN touch display. It runs on an ESP32-S3 with GPS on a custom carrier board; the firmware, the display design and
+the PCB are all in this repository.
+
+**Türkçe:** [README.tr.md](README.tr.md)
 
 | | |
 |---|---|
-| ![MOTOR sayfası](docs/ekran/motor.png) | ![YAKIT sayfası](docs/ekran/yakit.png) |
-| ![YOLCULUK sayfası](docs/ekran/yolculuk.png) | ![PERFORMANS sayfası](docs/ekran/performans.png) |
+| ![Engine page](docs/screenshots/motor.png) | ![Fuel page](docs/screenshots/yakit.png) |
+| ![Trip page](docs/screenshots/yolculuk.png) | ![Performance page](docs/screenshots/performans.png) |
 
-*Görüntüler ekrana yüklenen dosyalardan Mac'te çizilen önizlemelerdir; değerler örnektir.*
+*Previews rendered on a Mac from the generated display files; the values are examples. The user interface is in Turkish.*
 
-## Özellikler
+## Features
 
-- **Altı sayfa:** MOTOR (devir, boost/vakum, su ve emme havası sıcaklığı), HARİTA (avans, VE, enjektör), YAKIT (anlık ve
-  ortalama tüketim), YOLCULUK (pusula, rakım, eve uzaklık, gün doğumu/batımı, hava durumu), PERFORMANS, DURUM (ECU teşhisi).
-- **Alarmlar:** sınıra yaklaşınca sarı, aşınca kırmızı yanıp söner. Ses ekranın kendi buzzer'ından gelir, isteğe bağlı
-  kırmızı uyarı LED'i de yanar. Devir sınırında vites ışığı. Sınırlar ekrandan ayarlanır.
-- **Performans ölçer (GPS, 10 Hz):** 0-100 ve 100-200 km/h, 201 m ve 402 m, fren mesafesi, tur zamanlayıcı, G-metre.
-- **Sürüş kaydı:** her ECU paketinde bir satır (10 Hz), kartta yaklaşık 7 saat. Hafıza dolunca en eski kayıt silinir.
-  Excel ve MegaLogViewer biçiminde tarayıcıdan indirilir.
-- **Kablosuz güncelleme:** ESP32 yazılımı (OTA) ve ekran dosyaları WiFi'den yüklenir; ekran için SD karta gerek yok.
-  Yalnızca değişen 32 KB'lık parçalar yazılır ve her parça geri okunup doğrulanır.
-- **Gece modu:** GPS'in konum ve saatinden güneşin yüksekliğini hesaplar, hava kararınca ekranı kısar.
-- **Hava durumu** telefonun hotspot'u üzerinden (Open-Meteo); isteğe bağlı BME280 ile dış sıcaklık ve basınç.
-- **Birimler:** metrik ya da ABD birimleri; yedi renkli palet.
-- **DGUS gerektirmeyen ekran tasarımı:** DWIN'in Windows'a özel DGUS aracı kullanılmıyor. Bütün ekran dosyaları
-  (arka planlar, ikonlar, dokunma ve gösterim tabloları, açılış animasyonu) Mac'te Swift ve Python ile koddan üretilir.
+- **Six pages:** MOTOR (rpm, boost/vacuum, coolant and intake air temperature), HARİTA (tuning map: ignition advance, VE,
+  injectors), YAKIT (instant and average fuel consumption), YOLCULUK (trip: compass, altitude, distance and direction home,
+  sunrise/sunset, weather), PERFORMANS (performance meter) and DURUM (ECU diagnostics).
+- **Alarms:** values turn yellow near a limit and flash red beyond it, with the display's own buzzer and an optional red
+  warning LED. Shift light at the rev limit. All limits are set on the screen.
+- **GPS performance meter (10 Hz):** 0-100 and 100-200 km/h, 201 m (1/8 mile) and 402 m (1/4 mile), braking distance,
+  lap timer, G-meter.
+- **Data logging:** one row per ECU frame (10 Hz), about 7 hours on the board's flash; the oldest drives are deleted when
+  it fills up. Logs download from a browser as Excel (CSV) or MegaLogViewer files.
+- **Wireless updates:** both the ESP32 firmware (OTA) and the display files go over WiFi, so the display needs no SD card.
+  Only changed 32 KB blocks are written, and each one is read back and verified.
+- **Self-recovery:** a watchdog restarts the device if the firmware hangs, and a WiFi update that restarts within its first
+  60 seconds is rolled back to the previous version automatically.
+- **Night mode:** the sun's elevation is computed from the GPS position and time; the display dims after dusk.
+- **Weather** through the phone's hotspot (Open-Meteo), and an optional BME280 for outside temperature and pressure.
+- **Units:** metric or US; seven-colour palette.
+- **No DGUS needed:** DWIN's own display tool runs only on Windows. Here every display file (backgrounds, icons, touch and
+  display tables, boot animation) is generated from code on macOS with Swift and Python.
 
-## Donanım
+## Hardware
 
-| Parça | Not |
+| Part | Notes |
 |---|---|
-| ESP32-S3 N16R8 geliştirme kartı (44 pin, çift Type-C) | 16 MB flash: iki yazılım yeri (OTA) + 9,9 MB kayıt alanı |
-| DWIN DMG80480C043_01WTC | 4,3 inç, 800×480, kapasitif dokunmatik, T5L işlemci. Datasheet DWIN'in sitesinde |
-| u-blox NEO-M8N GPS (GY-GPS6MV2 kartı) | UBX NAV-PVT, 5 Hz (performans ölçerken 10 Hz) |
-| Spark Core-8 R2 ECU (VEMS 1.2.11) | FT232R USB kablosu, ESP32-S3'ün USB host'una takılır |
-| Taşıyıcı kart v2-S3 R2 | 2 katman, 94,6 × 99,2 mm, bütün parçalar delikli. Ayrıntılar [hardware/](hardware/) |
-| Kutu ve ekran çerçevesi | 3B baskı, taslak. [enclosure/](enclosure/) |
+| ESP32-S3 N16R8 dev board (44 pins, dual USB-C) | 16 MB flash: two firmware slots for OTA plus 9.9 MB for logs |
+| DWIN DMG80480C043_01WTC | 4.3", 800×480, capacitive touch, T5L processor. Datasheet on DWIN's website |
+| u-blox NEO-M8N GPS (GY-GPS6MV2 board) | UBX NAV-PVT, 5 Hz (10 Hz while timing) |
+| Spark Core-8 R2 ECU (VEMS 1.2.11) | Its FT232R USB cable plugs into the ESP32-S3's USB host |
+| Carrier board v2-S3 R2 | 2 layers, 94.6 × 99.2 mm, all through-hole. Details in [hardware/](hardware/) |
+| Case and display bezel | 3D printed, draft. [enclosure/](enclosure/) |
 
-## Klasörler
+## Repository layout
 
-| Klasör | İçerik |
+| Folder | Contents |
 |---|---|
-| [`firmware/sierra_dwin`](firmware/sierra_dwin) | Asıl yazılım |
-| [`firmware/libraries/SparkEcu`](firmware/libraries/SparkEcu) | Ortak kütüphane: ECU, GPS, performans ölçer, güneş/mesafe/barometre hesapları; Mac'te çalışan testleriyle |
-| [`firmware/legacy`](firmware/legacy) | Eski sürümler: ESP32 + 2,8 inç TFT, OLED ve ilk denemeler |
-| [`display`](display) | DWIN ekran dosyası üreticisi (`uretici/`), tasarım taslakları, ilk DGUS denemesi |
-| [`hardware`](hardware) | Kart: Gerber, EasyEDA Pro dosyası, dizgi rehberi, parça ve alışveriş listesi |
-| [`enclosure`](enclosure) | Kart kutusu ve ekran çerçevesi (STL) |
+| [`firmware/sierra_dwin`](firmware/sierra_dwin) | Main firmware |
+| [`firmware/libraries/SparkEcu`](firmware/libraries/SparkEcu) | Shared library: ECU, GPS, performance meter, sun/distance/barometer maths, with tests that run on a Mac |
+| [`firmware/legacy`](firmware/legacy) | Earlier versions: ESP32 with a 2.8" TFT, OLED, first experiments |
+| [`display`](display) | DWIN display file generator (`uretici/`), design drafts, the first DGUS experiment |
+| [`hardware`](hardware) | PCB: Gerbers, EasyEDA Pro project, assembly guide, parts and shopping lists |
+| [`enclosure`](enclosure) | Board case and display bezel (STL) |
 
-## Derleme ve yükleme
+## Building and flashing
 
-Gereken: [arduino-cli](https://arduino.github.io/arduino-cli/) ve Espressif'in ESP32 Arduino çekirdeği (3.3.x).
+You need [arduino-cli](https://arduino.github.io/arduino-cli/) and Espressif's ESP32 Arduino core (3.3.x).
 
 ```bash
 arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" --libraries firmware/libraries --build-path build/pcb firmware/sierra_dwin
 ```
 
-- İlk yükleme USB'den, ESP32'nin "COM" Type-C girişinden yapılır. Sonrası WiFi'den:
-  ekranda AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME açılır, `display/uretici/ota_yukle.sh build/pcb sierra.local` çalıştırılır.
-- Masada ECU'suz deneme (ESP32-S3 Super Mini, ekran GPIO4/5'te): FQBN
-  `esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs`, ek olarak
-  `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. Demo, ekranın ortasına uzun basınca açılır.
-- Arduino IDE kullanacaksan `firmware/libraries/SparkEcu` klasörünü IDE'nin `libraries` klasörüne kopyala.
+- Flash the first time over USB, through the ESP32's "COM" USB-C port. After that, over WiFi: turn on
+  AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME (settings > connection > wireless update) on the display, then run
+  `display/uretici/ota_yukle.sh build/pcb sierra.local --onay`. The script waits until the new version has confirmed itself.
+- Bench test without an ECU (ESP32-S3 Super Mini, display on GPIO4/5): FQBN
+  `esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs`, plus
+  `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. A long press in the middle of the screen starts the demo.
+- With the Arduino IDE, copy `firmware/libraries/SparkEcu` into the IDE's `libraries` folder.
 
-### Ekran dosyaları
+### Display files
 
-macOS, Xcode komut satırı araçları (Swift) ve Python 3 + Pillow gerekir.
+Needs macOS with the Xcode command line tools (Swift) and Python 3 with Pillow.
 
 ```bash
 cd display/uretici
-./uret.sh /tmp/dwin                       # bütün ekran dosyalarını /tmp/dwin/DWIN_SET'e üretir
-./kart_yaz.sh "/Volumes/NO NAME" /tmp/dwin   # SD karta yazar
-python3 wifi_yaz.py /tmp/dwin sierra.local   # ya da SD'siz, WiFi'den (güncelleme modunda)
+./uret.sh /tmp/dwin                          # generate all display files into /tmp/dwin/DWIN_SET
+./kart_yaz.sh "/Volumes/NO NAME" /tmp/dwin   # write them to the SD card
+python3 wifi_yaz.py /tmp/dwin sierra.local   # or without an SD card, over WiFi (in update mode)
 ```
 
-`uret.sh`, ESP32 yazılımının kullandığı adres tablosunu (`firmware/sierra_dwin/dwin_arayuz.h`) da yeniden yazar.
+`uret.sh` also rewrites the address table the firmware uses (`firmware/sierra_dwin/dwin_arayuz.h`).
 
-### Testler
+### Tests
 
 ```bash
 firmware/libraries/SparkEcu/test/perf_test.sh
 firmware/libraries/SparkEcu/test/hesap_test.sh
 ```
 
-## Durum
+## Status
 
-Proje geliştirme aşamasında. Yazılım ve ekran masada (ESP32-S3 Super Mini ve DWIN ekranla) çalışıyor. Taşıyıcı kart üretildi ama
-henüz dizilip denenmedi. Araçta ve gerçek GPS'le henüz denenmedi. Kartın sensör girişleri (yağ basıncı ve sıcaklığı gibi)
-yazılımda henüz okunmuyor.
+Work in progress. The firmware and the display run on the bench (ESP32-S3 Super Mini with the DWIN display). The carrier
+board has been manufactured but not yet assembled and tested, and nothing has been tested in the car or with a live GPS
+yet. Self-recovery is not yet tested on hardware. The board's sensor inputs (such as oil pressure and temperature) are not
+read by the firmware yet.
 
-## Uyarı
+The user interface, code comments and the detailed documents (assembly guide, parts and shopping lists) are in Turkish.
 
-Bu cihaz aracın elektriğine bağlanır. Yanlış bağlantı aracın ya da cihazın elektroniğine zarar verebilir. Kullanım tamamen
-kendi sorumluluğunuzdadır; lisansta da yazdığı gibi hiçbir garanti verilmez.
+## Warning
 
-## Lisans
+This device connects to the car's electrical system. A wrong connection can damage the car's or the device's electronics.
+Use it at your own risk; as the license says, it comes with no warranty.
 
-Bu depodaki her şey (yazılım, ekran üreticisi, kart ve kutu tasarımı, belgeler) [GNU GPL v3](LICENSE) ile lisanslıdır.
-Kullanabilir, değiştirebilir ve dağıtabilirsiniz. Değiştirilmiş hali dağıtırsanız kaynağını da aynı lisansla açmanız ve bu
-projenin adını korumanız gerekir.
+## License
+
+Everything in this repository (firmware, display generator, PCB and enclosure designs, documentation) is licensed under the
+[GNU GPL v3](LICENSE). You may use, modify and share it. If you distribute it or a modified version, you must keep the
+copyright notice and release the source under the same license.
 
 © 2026 Arda
-
----
-
-## English summary
-
-A trip computer for the Ford Sierra. It reads live data from a Spark Core-8 (VEMS) engine ECU over USB and shows it on a 4.3"
-DWIN touch display, running on an ESP32-S3 with GPS on a custom carrier board. Features: six dashboard pages, configurable
-alarms with buzzer and warning LED, a GPS performance meter (0-100 km/h, quarter mile, braking, lap timer, G-meter),
-10 Hz data logging downloadable as CSV or MegaLogViewer files, and over-the-air updates of both the firmware and the display
-files (no SD card needed). All DWIN display files are generated from code on macOS (Swift and Python), without DWIN's
-Windows-only DGUS tool. Documentation and comments are in Turkish. Licensed under GPL-3.0.

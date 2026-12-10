@@ -3,6 +3,7 @@
 Ford Sierra (Spark Core-8 / VEMS ECU) için yol bilgisayarı: ESP32-S3 + DWIN 4.3" dokunmatik ekran, kendi taşıyıcı kartı.
 Açık kaynak (GPL-3.0, `LICENSE`): GitHub'da `arypak/sierra-trip-computer` (herkese açık, dal `main`, 10 Aralık 2026'dan beri).
 Ben sadece commit atarım; GitHub'a kullanıcı kendisi Fork uygulamasıyla gönderir (push etme). Kullanıcıyla Türkçe konuş.
+GitHub sayfası İngilizce (`README.md`, `hardware/` ve `enclosure/` README'leri); Türkçesi `README.tr.md`. README'lerden biri değişirse öbür dildeki de güncellenmeli. Kod yorumları, ekran ve ayrıntılı belgeler (dizgi rehberi, listeler) Türkçe kalıyor.
 
 ## Depo düzeni (10 Aralık 2026)
 
@@ -11,8 +12,9 @@ Ben sadece commit atarım; GitHub'a kullanıcı kendisi Fork uygulamasıyla gön
 | `firmware/sierra_dwin` | Asıl yazılım (DWIN sürümü) |
 | `firmware/libraries/SparkEcu` | Ortak kütüphane: ECU, GPS, performans, hesaplar; Mac testleri `test/` |
 | `firmware/legacy` | Eski sürümler: `car_gauge_demo` (ilk sürüm: ESP32-WROOM + 2.8" ILI9341 320×240, rot=3, XPT2046), `sierra_tft`, `sierra_oled`, `sketch_mar13a` |
+| `docs/screenshots` | README'deki ekran önizlemeleri (`onizle2.py` çıktısı) |
 | `display` | DWIN ekran dosyası üreticisi (`uretici/`, DGUS'suz, Mac), tasarım taslakları, ilk DGUS denemesi, `motor_demo` |
-| `hardware` | Kart v2-S3 R2: Gerber, EasyEDA dosyası, dizgi rehberi, parça ve alışveriş listesi. Bu belgelerin asıl yeri burası; kartın çalışma klasörü `~/Desktop/sierratripcomputer` (EasyEDA betikleri, ara yedekler, kendi CLAUDE.md'si) ayrı ve özel, kendi git'i var |
+| `hardware` | Kart v2-S3 R2 (görseller `hardware/images`): Gerber, EasyEDA dosyası, dizgi rehberi, parça ve alışveriş listesi. Bu belgelerin asıl yeri burası; kartın çalışma klasörü `~/Desktop/sierratripcomputer` (EasyEDA betikleri, ara yedekler, kendi CLAUDE.md'si) ayrı ve özel, kendi git'i var |
 | `enclosure` | Kart kutusu ve ekran çerçevesi (STL, taslak; üreten betikler kart klasöründe) |
 
 Eski adlar: `firmware/sierra_dwin` → `firmware/sierra_dwin`, `firmware/legacy/sierra_tft` / `_demo` → `firmware/legacy/sierra_tft` / `sierra_oled`,
