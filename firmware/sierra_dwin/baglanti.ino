@@ -74,8 +74,9 @@ static void guncEkran(uint8_t mesaj, uint8_t y, bool ilk) {
 }
 static void otaEkran(uint8_t y) { guncEkran(5, y, y == 0); }
 
-static void otaBasladi() { otaSuruyor = true; otaYuzde = 0; guncAcilisMs = millis(); otaEkran(0); Serial.println("[ota] basladi"); }
+static void otaBasladi() { korumaYuklemeBasladi(); bekciBesle(); otaSuruyor = true; otaYuzde = 0; guncAcilisMs = millis(); otaEkran(0); Serial.println("[ota] basladi"); }
 static void otaIlerledi(unsigned int a, unsigned int b) {
+  bekciBesle();                                   // yukleme loop'u 20-30 sn tutar
   uint8_t y = b ? (uint8_t)((uint64_t)a * 100 / b) : 0;
   if (y != otaYuzde) { otaYuzde = y; otaEkran(y); }
 }
@@ -117,6 +118,12 @@ static void webAna() {
                "padding:12px;width:100%;margin-top:14px;border:0;border-radius:8px;background:#e0262e;color:#fff;font-weight:600}"
                "p{color:#777;font-size:13px}</style></head><body><h2>Sierra yol bilgisayari</h2><div class=k>");
   h += "Yazilim surumu: " + surumYazi();
+  if (korumaDeneniyor()) h += F(" (yeni: 60 sn sorunsuz calisinca kalici olur)");
+  if (korumaGeriAlinan()[0]) h += "<br><b style='color:#e0262e'>Geri alinan guncelleme: " + String(korumaGeriAlinan()) +
+                                "</b> (acildiktan sonra 60 sn dolmadan yeniden basladi, onceki surume donuldu)";
+  if (esp_reset_reason() == ESP_RST_PANIC || esp_reset_reason() == ESP_RST_TASK_WDT || esp_reset_reason() == ESP_RST_INT_WDT ||
+      esp_reset_reason() == ESP_RST_WDT || esp_reset_reason() == ESP_RST_BROWNOUT)
+    h += "<br>Son yeniden baslama: " + String(resetSebebi());
   h += "<br>Hotspot: " + (wifiSsid[0] ? htmlKacis(wifiSsid) : String("ayarlanmadi"));
   h += String("<br>Hava durumu: ") + (havaAcik ? "acik" : "kapali");
   if (havaNet.gecerli && havaNetMs) h += "<br>Son hava: " + String(havaNet.sicaklikC, 1) + " C, " + String((millis() - havaNetMs) / 60000) + " dk once";
@@ -130,6 +137,13 @@ static void webAna() {
          "<p><a href='/kayit' style='color:#4a9eff'>Surus kayitlari</a></p>"
          "<p>Yazilim guncellemesi: Mac bu aga bagliyken 192.168.4.1 adresine yuklenir.</p></body></html>");
   web.send(200, "text/html; charset=utf-8", h);
+}
+
+// Betikler icin duz metin (ota_yukle.sh yeni surumun tuttugunu buradan kontrol eder)
+static void webDurum() {
+  String s = "surum=" + surumYazi() + "\ndeneniyor=" + (korumaDeneniyor() ? "1" : "0") + "\ngeri_alinan=" + korumaGeriAlinan() +
+             "\nreset=" + resetSebebi() + "\ncalisma_sn=" + String(millis() / 1000) + "\n";
+  web.send(200, "text/plain; charset=utf-8", s);
 }
 
 static void webKaydet() {
@@ -169,6 +183,7 @@ static uint32_t       dwinHiz = DWIN_NORMAL;
 bool ekranGuncellemede() { return ekranGunc; }
 
 static void blokAl() {
+  bekciBesle();
   HTTPUpload &u = web.upload();
   if (u.status == UPLOAD_FILE_START) {
     blokAlBasMs = millis();
@@ -239,6 +254,7 @@ static uint8_t blokBayt(const uint8_t *d, size_t n, size_t i) { return i < n ? d
 // 32 KB'yi ekranin RAM'ine (0x8000..0xBFFF), 240 baytlik paketlerle (kilavuz ornegi)
 static void ramYaz(const uint8_t *d, size_t n) {
   uint8_t f[6 + 240];
+  bekciBesle();
   for (size_t ofs = 0; ofs < 32768; ofs += 240) {
     size_t k = min((size_t)240, (size_t)32768 - ofs);
     uint16_t vp = 0x8000 + ofs / 2;
@@ -255,6 +271,7 @@ static void ramYaz(const uint8_t *d, size_t n) {
 // RAM'den geri oku, gonderilenle karsilastir: hatta bozulan bayt flash'a gitmesin
 static bool ramDogrula(const uint8_t *d, size_t n) {
   uint8_t g[240];
+  bekciBesle();
   for (size_t ofs = 0; ofs < 32768; ofs += 240) {
     size_t k = min((size_t)240, (size_t)32768 - ofs);
     if (!dwinOku(0x8000 + ofs / 2, (uint8_t)(k / 2), g, 200)) return false;
@@ -270,6 +287,7 @@ static bool flashYaz(uint16_t no) {
   unsigned long t0 = millis();
   uint8_t v[2];
   while (millis() - t0 < 4000) {
+    bekciBesle();
     delay(15);
     if (dwinOku(0x00AA, 1, v, 80) && v[0] != 0x5A) return true;
   }
@@ -292,6 +310,7 @@ static void blokBitti() {
   bool ok = false;
   unsigned long tRam = 0, tDog = 0, tFl = 0;
   for (int deneme = 0; deneme < 3 && !ok; deneme++) {
+    bekciBesle();                                 // her deneme ~2 sn, uc deneme bekciyi asar
     if (deneme == 2 && dwinHiz != DWIN_NORMAL) dwinHizAyarla(DWIN_NORMAL);   // iki kez tutmadi: normal hizda
     unsigned long a = millis();
     ramYaz(blokTampon, blokBoy);
@@ -318,7 +337,9 @@ static void ekranGuncBitir() {
   ekranGunc = false;
   free(blokTampon);
   blokTampon = nullptr;
+  bekciBesle();
   delay(1500);
+  bekciBesle();
   bool hizliydi = dwinHiz != DWIN_NORMAL;
   if (hizliydi) { Dwin.updateBaudRate(DWIN_NORMAL); dwinHiz = DWIN_NORMAL; }
   ekranHazirBekle();
@@ -375,6 +396,7 @@ void guncellemeModu(bool ac) {
       web.on("/kaydet", HTTP_POST, webKaydet);
       web.on("/blok", HTTP_POST, blokBitti, blokAl);
       web.on("/ekran_bitti", HTTP_POST, ekranBitti);
+      web.on("/durum", HTTP_GET, webDurum);
       kayitWebKaydet();                   // /kayit (kayit.ino)
     }
     web.begin();

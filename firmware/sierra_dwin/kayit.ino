@@ -388,6 +388,7 @@ static void kayitIndir() {
   static KayitSatir s[32];
   size_t n;
   while ((n = fread(s, sizeof(KayitSatir), 32, f)) > 0) {
+    bekciBesle();                                   // buyuk kayit indirmesi saniyeler surer
     for (size_t i = 0; i < n; i++) kayitSatirYaz(o, s[i], b, ayr, ond);
     if (o.length() > 3500) { web.sendContent(o); o = ""; }
   }

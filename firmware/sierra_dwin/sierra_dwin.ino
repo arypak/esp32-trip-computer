@@ -261,6 +261,7 @@ static void dwDinle() {
 static void ekranHazirBekle() {
   unsigned long t0 = millis();
   while (millis() - t0 < 6000) {
+    bekciBesle();                       // 6 sn bekcinin 5 sn'sinden uzun
     while (Dwin.available()) Dwin.read();
     dwOku(0x000F, 1);
     unsigned long t1 = millis();
@@ -1068,6 +1069,8 @@ static void seriKomut() {
       else if (strcmp(satir, "sustur") == 0) alarmAcknowledge();     // ust bara kisa dokunusla ayni
       else if (strcmp(satir, "kayit") == 0) kayitDurumYaz();
       else if (strcmp(satir, "alarmdene") == 0) alarmDeneBaslat();
+      else if (strcmp(satir, "cokme_dene") == 0) korumaCokmeDene();
+      else if (strcmp(satir, "donma_dene") == 0) korumaDonmaDene();
       n = 0;
     } else if (n < sizeof satir - 1) {
       satir[n++] = c;
@@ -1093,6 +1096,7 @@ void setup() {
   yolBaslat();        // yolculuk, ev, son konum, barometre gecmisi
   baglantiBaslat();   // WiFi kapali baslar; BME280 aranir
   kayitBaslat();      // surus kaydi: dosya sistemi ayri gorevde baglanir
+  korumaBaslat();     // WiFi'den gelen yeni surum mu, onceki geri mi alindi (koruma.ino)
   gpsOrnekBagla(gpsOrnekGeldi);
 
   setStatusLed(LED_BOOT);
@@ -1100,6 +1104,7 @@ void setup() {
   gpsBegin(18, 17);   // UART1; NAV-PVT gelmezse gpsPoll ayari tekrarlar
 
   showBootScreen();
+  bekciAc();          // bundan sonra loop 5 sn'den uzun takilirsa cip yeniden baslar
 
 #ifndef ECU_YOK
   if (!ecuBegin(onEcuConnected, nullptr)) {
@@ -1139,6 +1144,7 @@ void loop() {
   olcumTakip();
   sesGuncelle(now);
   uyariLedGuncelle(now);
+  korumaGuncelle();   // yeni surum 60 sn sorunsuz calistiysa kalici
   geceGuncelle(now);
   perfGpsModu(now);
   baglantiGuncelle(now);
