@@ -39,7 +39,7 @@
 //   ECU                 USB1 soketi (GPIO19/20, USB host)
 //   Uyari LED'i         EXT pin 3 (GPIO2) -> 150 ohm -> LED -> EXT pin 2 (GND), istege bagli
 //   Dis sensor BME280   OLED soketi (SDA 8, SCL 9), istege bagli; pin sirasi modulden farkli, kabloyla
-// Masa denemesi: ESP32-S3 Super Mini, ekran GPIO4/5, ECU yok
+// Masa denemesi: ESP32-S3 Super Mini, ekran GPIO4/5, GPS GPIO6/7 (istege bagli), ECU yok
 //   (derlerken -DSUPER_MINI; ECU USB'si yok, demo icin ortaya basili tut).
 //
 // Dokunma:
@@ -62,9 +62,11 @@
 
 #if defined(SUPER_MINI)
 static const int DWIN_TX = 4, DWIN_RX = 5;
+static const int GPS_RX = 6, GPS_TX = 7;      // masada: GPS'in TX'i -> 6, RX'i <- 7 (Super Mini'de 17/18 yok)
 #define ECU_YOK
 #else
 static const int DWIN_TX = 41, DWIN_RX = 42;
+static const int GPS_RX = 18, GPS_TX = 17;     // kart: GPS soketi
 #endif
 
 HardwareSerial Dwin(2);   // UART1 GPS'te (SparkGps: Serial1)
@@ -1106,7 +1108,7 @@ void setup() {
 
   setStatusLed(LED_BOOT);
   uyariLedBaslat();   // EXT pin 3 (GPIO2): lamba testi acilis ekrani boyunca
-  gpsBegin(18, 17);   // UART1; NAV-PVT gelmezse gpsPoll ayari tekrarlar
+  gpsBegin(GPS_RX, GPS_TX);   // UART1; NAV-PVT gelmezse gpsPoll ayari tekrarlar
 
   showBootScreen();
   bekciAc();          // bundan sonra loop 5 sn'den uzun takilirsa cip yeniden baslar
