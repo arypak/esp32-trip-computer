@@ -21,8 +21,11 @@ done
 BIN=$(ls "$B"/*.ino.bin 2>/dev/null | head -1)
 [ -f "$BIN" ] || { echo "yok: $B/*.ino.bin"; exit 1; }
 ESPOTA=$(ls "$HOME"/Library/Arduino15/packages/esp32/hardware/esp32/*/tools/espota.py | tail -1)
+# Adi bir kez IP'ye cevir: .local cozumu saniyeler surebiliyor, her sorguda beklemesin (wifi_yaz.py da boyle)
+IP=$(/usr/bin/python3 -c 'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' "$A" 2>/dev/null || echo "$A")
+[ "$IP" != "$A" ] && echo "$A -> $IP"
 echo "yukleniyor: $BIN -> $A"
-/usr/bin/python3 "$ESPOTA" -i "$A" -p 3232 -f "$BIN" -r
+/usr/bin/python3 "$ESPOTA" -i "$IP" -p 3232 -f "$BIN" -r
 
 # Yeniden baslamis cihazi bekle (calisma suresi kucuk olan cevap = yeni acilis)
 deger() { echo "$D" | sed -n "s/^$1=//p"; }
@@ -30,7 +33,7 @@ D=""
 i=0
 while [ $i -lt 45 ]; do
   sleep 2; i=$((i + 1))
-  D=$(curl -s -m 2 "http://$A/durum" || true)
+  D=$(curl -s -m 3 "http://$IP/durum" || true)
   [ -n "$D" ] && [ "$(deger calisma_sn)" -lt 90 ] 2>/dev/null && break
   D=""
 done
@@ -43,7 +46,7 @@ echo "acildi: surum $S, deneniyor=$(deger deneniyor)"
 echo "60 sn onayi bekleniyor..."
 while :; do
   sleep 5
-  D=$(curl -s -m 3 "http://$A/durum" || true)
+  D=$(curl -s -m 3 "http://$IP/durum" || true)
   [ -n "$D" ] || continue
   if [ "$(deger surum)" != "$S" ]; then echo "GERI ALINDI: cihaz $(deger surum) surumunde ($S acilista yeniden basladi)"; exit 2; fi
   if [ "$(deger deneniyor)" = 0 ]; then echo "onaylandi: $S kalici"; exit 0; fi
