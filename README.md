@@ -33,7 +33,10 @@ Sierra, and the boot animation shows that car.
 - **GPS performance meter (10 Hz):** 0-100 and 100-200 km/h, 201 m (1/8 mile) and 402 m (1/4 mile), braking distance,
   lap timer, G-meter.
 - **Data logging:** one row per ECU frame (10 Hz), about 7 hours on the board's flash; the oldest drives are deleted when
-  it fills up. Logs download from a browser as Excel (CSV) or MegaLogViewer files.
+  it fills up. Logs download from a browser as Excel (CSV), MegaLogViewer or GPX files.
+- **Drive charts on the phone:** every recording gets a summary (duration, distance, top speed, rpm, coolant and boost,
+  fuel used) and opens as charts of rpm, speed and coolant (other channels on demand) with the GPS track coloured by
+  speed. A cursor shows the values at any moment. No internet needed: it works over the device's own WiFi.
 - **Wireless updates:** both the ESP32 firmware (OTA) and the display files go over WiFi, so the display needs no SD card.
   Only changed 32 KB blocks are written, and each one is read back and verified.
 - **Self-recovery:** a watchdog restarts the device if the firmware hangs, and a WiFi update that restarts within its first

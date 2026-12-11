@@ -125,6 +125,18 @@ struct __attribute__((packed)) KayitBaslik {
 };
 static_assert(sizeof(KayitBaslik) == 32, "kayit basligi 32 bayt");
 
+// Kayit ozeti (/kayit/kNNNNN.ozt): kayit gorevi arka planda bir kez hesaplar, web listesi gosterir (kayit.ino)
+struct __attribute__((packed)) KayitOzet {
+  char     imza[4];     // "OZT1"
+  uint32_t satir, sureMs;
+  float    km, litre;   // GPS hizindan yol (>= 2 km/h), anlik yakittan litre
+  uint16_t maxRpm, maxHiz10, maxMap10;
+  int16_t  maxClt;
+  uint8_t  hizVar, gps;  // GPS hizi / konumu olan satir var mi
+  uint8_t  bos[2];
+};
+static_assert(sizeof(KayitOzet) == 32, "kayit ozeti 32 bayt");
+
 enum UiState : uint8_t { UI_BOOT, UI_WAITING, UI_CONNECTED, UI_NODATA, UI_DASH, UI_SETTINGS };
 
 // Alarm kanallari ve kutu gorunumleri (alarmlar.ino). Ana dosya once birlestirildigi icin burada.

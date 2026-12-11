@@ -31,7 +31,15 @@
 //  Indirme (guncelleme modunda, baglanti.ino'daki web sunucusu): http://trip.local/kayit
 //    bicim=csv  Excel (Turkce): ; ayirici, virgul ondalik
 //    bicim=msl  MegaLogViewer: sekme ayirici, nokta ondalik, ad ve birim satiri
+//    bicim=gpx  GPS izi, saniyede bir nokta (harita uygulamalari)
+//  Grafik (1.6.0): /kayit/grafik?no=N sabit sayfa (grafik_sayfa.h); telefon ham kaydi /kayit/ham'dan indirip
+//  kendisi cizer (devir, hiz, CLT ve istenirse diger kanallar, hiza gore renkli GPS izi). Internet gerekmez.
+//  Listedeki ozet (sure, mesafe, en yuksek hiz / devir / CLT / boost, yakit) /kayit/kNNNNN.ozt'de: kayit
+//  gorevi (cekirdek 0) her kapali kayit icin bir kez hesaplar. Kontak kapaninca kayit "kapanmadan" kesildigi
+//  icin ozet sonraki acilista (15 sn sonra) cikar; normal kapanista hemen. Kayit silinince ozeti de silinir.
 // ════════════════════════════════════════════════════════════════
+
+#include "grafik_sayfa.h"
 
 // KayitSatir ve KayitBaslik ana dosyada (fonksiyon parametresi; Arduino prototipleri en basa koyar)
 
@@ -52,15 +60,101 @@ static size_t        kayitToplam = 0, kayitKullanilan = 0;
 static size_t        kayitYazilan = 0;         // son doluluk olcumunden beri yazilan bayt
 static uint32_t      kayitEnYeni = 0;          // diskteki en buyuk kayit numarasi
 static uint16_t      kayitAdet = 0;
+static TaskHandle_t  kayitGorev = nullptr;   // dosya sistemi ve ozet gorevi (cekirdek 0)
 
 static const size_t  KAYIT_ZAMAN_SINIR = 16384;   // GPS saati gec gelirse baslik bu boya kadar yeniden yazilir
 
 static void kayitYolu(char *b, size_t n, uint32_t no) { snprintf(b, n, "/kayit/k%05lu.srk", (unsigned long)no); }
 
-// "kNNNNN.srk" mi (sscanf "k%lu.srk" sondaki ".srk"i denetlemez)
-static bool kayitAdi(const char *ad, unsigned long &no) {
+static void kayitOzetYolu(char *b, size_t n, uint32_t no) { snprintf(b, n, "/kayit/k%05lu.ozt", (unsigned long)no); }
+
+// "kNNNNN<uz>" mi (sscanf "k%lu.srk" sondaki uzantiyi denetlemez)
+static bool kayitAdiUz(const char *ad, unsigned long &no, const char *uz) {
   char son[8];
-  return sscanf(ad, "k%lu%7s", &no, son) == 2 && strcmp(son, ".srk") == 0;
+  return sscanf(ad, "k%lu%7s", &no, son) == 2 && strcmp(son, uz) == 0;
+}
+static bool kayitAdi(const char *ad, unsigned long &no) { return kayitAdiUz(ad, no, ".srk"); }
+
+// Bir kaydin ozeti; grafik sayfasindaki ozetle ayni kurallar (grafik_sayfa.h). Okunamaz ya da eksik okunursa false.
+static bool kayitOzetHesapla(uint32_t no, KayitOzet &z) {
+  char yol[32];
+  kayitYolu(yol, sizeof yol, no);
+  FILE *f = fopen(yol, "rb");
+  if (!f) return false;
+  struct stat st;
+  KayitBaslik b;
+  if (fstat(fileno(f), &st) != 0 || fread(&b, sizeof b, 1, f) != 1 || memcmp(b.imza, "SRK1", 4) != 0 || b.satirBoy != sizeof(KayitSatir)) {
+    fclose(f);
+    return false;
+  }
+  uint32_t beklenen = st.st_size > (off_t)sizeof b ? (uint32_t)((st.st_size - sizeof b) / sizeof(KayitSatir)) : 0;
+  memset(&z, 0, sizeof z);
+  memcpy(z.imza, "OZT1", 4);
+  static KayitSatir s[32];
+  double km = 0, litre = 0;
+  uint32_t onceMs = 0;
+  size_t n;
+  while ((n = fread(s, sizeof(KayitSatir), 32, f)) > 0) {
+    for (size_t i = 0; i < n; i++) {
+      const KayitSatir &r = s[i];
+      if (z.satir) {                                      // satirlar arasi 0..2 sn: yol ve yakit
+        uint32_t dt = r.ms - onceMs;
+        if (dt > 0 && dt <= 2000) {
+          if (r.hiz10 != 0xFFFF && r.hiz10 >= 20) km += r.hiz10 / 10.0 * dt / 3.6e6;
+          if (r.yakit100 != 0xFFFF) litre += r.yakit100 / 100.0 * dt / 3.6e6;
+        }
+      }
+      if (z.satir == 0 || r.clt > z.maxClt) z.maxClt = r.clt;
+      z.satir++;
+      onceMs = r.ms;
+      if (r.rpm > z.maxRpm) z.maxRpm = r.rpm;
+      if (r.hiz10 != 0xFFFF) { z.hizVar = 1; if (r.hiz10 > z.maxHiz10) z.maxHiz10 = r.hiz10; }
+      if (r.map10 > z.maxMap10) z.maxMap10 = r.map10;
+      if (r.hiz10 != 0xFFFF && (r.enlem || r.boylam)) z.gps = 1;
+    }
+    vTaskDelay(1);                                        // flash okurken diger gorevlere nefes
+  }
+  fclose(f);
+  z.sureMs = onceMs;
+  z.km = (float)km;
+  z.litre = (float)litre;
+  return z.satir >= beklenen;
+}
+
+// Ozeti olmayan kapali kayitlarin ozetini yaz, kaydi silinmis ozetleri sil (kayit gorevinden). Dizin dolasilirken
+// dosya yazip silmemek icin once listelenir. Acik kayit (ya da tam o an acilan) atlanir: numarasi kayitNo'dan kucuk degil.
+static void kayitOzetleriHazirla() {
+  uint32_t eksik[16], sahipsiz[16];
+  uint8_t ne = 0, ns = 0, yazilan = 0;
+  char yol[32];
+  struct stat st;
+  DIR *d = opendir("/kayit");
+  if (!d) return;
+  struct dirent *e;
+  unsigned long no;
+  while ((e = readdir(d)) != nullptr) {
+    if (kayitAdi(e->d_name, no)) {
+      if (kayitDosya && no >= kayitNo) continue;
+      kayitOzetYolu(yol, sizeof yol, no);
+      if (stat(yol, &st) != 0 && ne < 16) eksik[ne++] = no;
+    } else if (kayitAdiUz(e->d_name, no, ".ozt")) {
+      kayitYolu(yol, sizeof yol, no);
+      if (stat(yol, &st) != 0 && ns < 16) sahipsiz[ns++] = no;
+    }
+  }
+  closedir(d);
+  for (uint8_t i = 0; i < ns; i++) { kayitOzetYolu(yol, sizeof yol, sahipsiz[i]); unlink(yol); }
+  for (uint8_t i = 0; i < ne; i++) {
+    KayitOzet z;
+    if ((kayitDosya && eksik[i] >= kayitNo) || !kayitOzetHesapla(eksik[i], z)) continue;
+    kayitOzetYolu(yol, sizeof yol, eksik[i]);
+    FILE *f = fopen(yol, "wb");
+    if (!f) continue;
+    if (fwrite(&z, sizeof z, 1, f) == 1) yazilan++;
+    fclose(f);
+  }
+  if (yazilan) Serial.printf("[kayit] %u kaydin ozeti hazirlandi\n", yazilan);
+  if (ne == 16) xTaskNotifyGive(xTaskGetCurrentTaskHandle());   // kalanlar icin hemen bir tur daha
 }
 
 static void kayitFsGorev(void *) {
@@ -79,12 +173,19 @@ static void kayitFsGorev(void *) {
   else kayitFs = 2;
   Serial.printf("[kayit] %s (%lu KB): %s\n", p ? p->label : "bolum yok", p ? (unsigned long)(p->size / 1024) : 0UL,
                 e == ESP_OK ? "hazir" : esp_err_to_name(e));
-  vTaskDelete(nullptr);
+  if (e != ESP_OK) { vTaskDelete(nullptr); return; }
+  // Ozetler: acilis ve ECU baglanmasi rahat gecsin (flash okumasi kisa takilma yapabilir), sonra kayit kapaninca
+  // hemen, yoksa 2 dk'da bir
+  vTaskDelay(pdMS_TO_TICKS(15000));
+  for (;;) {
+    kayitOzetleriHazirla();
+    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(120000));
+  }
 }
 
 void kayitBaslat() {
   kayitAcik = uiPrefs.getUChar("kayit", 1) == 1;
-  xTaskCreatePinnedToCore(kayitFsGorev, "kayitfs", 8192, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(kayitFsGorev, "kayitfs", 8192, nullptr, 1, &kayitGorev, 0);
 }
 
 // Kayit dosyalari: silinebilecek en eski (acik dosya haric) ve en yeni numara, adet
@@ -116,6 +217,8 @@ static void kayitYerKontrol() {
     kayitYolu(yol, sizeof yol, eski);
     if (unlink(yol) != 0) { Serial.printf("[kayit] silinemedi: %s\n", yol); break; }
     Serial.printf("[kayit] yer acmak icin silindi: %s\n", yol);
+    kayitOzetYolu(yol, sizeof yol, eski);
+    unlink(yol);
     esp_littlefs_partition_info(kayitBolum, &kayitToplam, &kayitKullanilan);
     kayitTara(eski, kayitEnYeni, kayitAdet);
   }
@@ -139,6 +242,7 @@ static void kayitKapat(const char *neden) {
   kayitBosalt(true);
   fclose(kayitDosya);
   kayitDosya = nullptr;
+  if (kayitGorev) xTaskNotifyGive(kayitGorev);            // ozeti hemen hazirlansin
   Serial.printf("[kayit] %s: k%05lu, %lu satir (%lu sn)\n", neden, (unsigned long)kayitNo, (unsigned long)kayitSatirSay,
                 (unsigned long)(kayitSatirSay / 10));
 }
@@ -359,6 +463,93 @@ static void kayitSatirYaz(String &o, const KayitSatir &s, const KayitBaslik &b, 
   o += '\n';
 }
 
+// 1970-01-01'den gun ve tersi (Howard Hinnant'in algoritmalari; GPS tarihi UTC)
+static int32_t kayitGunNo(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  int era = (y >= 0 ? y : y - 399) / 400;
+  unsigned yoe = (unsigned)(y - era * 400), doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+  return era * 146097 + (int32_t)(yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719468;
+}
+static void kayitGunTarih(int32_t z, int &y, unsigned &m, unsigned &d) {
+  z += 719468;
+  int era = (z >= 0 ? z : z - 146096) / 146097;
+  unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+  d = doy - (153 * mp + 2) / 5 + 1;
+  m = mp < 10 ? mp + 3 : mp - 9;
+  y = (int)yoe + era * 400 + (m <= 2);
+}
+// Kaydin ilk satirinin (ms = 0) UTC zamani, ms
+static int64_t kayitBasMsUtc(const KayitBaslik &b) {
+  return ((int64_t)kayitGunNo(b.yil, b.ay, b.gun) * 86400 + b.saat * 3600L + b.dakika * 60L + b.saniye) * 1000 - b.zamanMs;
+}
+
+// GPX: saniyede bir nokta (konumlu satirlar), saat biliniyorsa zamanli
+static void kayitGpx(FILE *f, const KayitBaslik &b, long no) {
+  char ad[64];
+  snprintf(ad, sizeof ad, "attachment; filename=trip_surus_%05ld.gpx", no);
+  web.sendHeader("Content-Disposition", ad);
+  web.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  web.send(200, "application/gpx+xml", "");
+  String o = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"ESP32 Trip Computer\" "
+             "xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>Surus " + String(no) + "</name><trkseg>\n";
+  int64_t e0 = b.zamanVar ? kayitBasMsUtc(b) : 0;
+  static KayitSatir s[32];
+  uint32_t sonMs = 0;
+  bool ilk = true;
+  size_t n;
+  while ((n = fread(s, sizeof(KayitSatir), 32, f)) > 0) {
+    bekciBesle();
+    for (size_t i = 0; i < n; i++) {
+      const KayitSatir &r = s[i];
+      if (r.hiz10 == 0xFFFF || (!r.enlem && !r.boylam) || (!ilk && r.ms - sonMs < 1000)) continue;
+      ilk = false;
+      sonMs = r.ms;
+      char p[192];
+      int k = snprintf(p, sizeof p, "<trkpt lat=\"%.7f\" lon=\"%.7f\"><ele>%d</ele>", r.enlem / 1e7, r.boylam / 1e7, r.rakim);
+      if (b.zamanVar) {
+        int64_t t = (e0 + r.ms) / 1000;
+        int y; unsigned m, d;
+        kayitGunTarih((int32_t)(t / 86400), y, m, d);
+        long sn = (long)(t % 86400);
+        k += snprintf(p + k, sizeof p - k, "<time>%04d-%02u-%02uT%02ld:%02ld:%02ldZ</time>", y, m, d, sn / 3600, sn / 60 % 60, sn % 60);
+      }
+      snprintf(p + k, sizeof p - k, "</trkpt>\n");
+      o += p;
+    }
+    if (o.length() > 3500) { web.sendContent(o); o = ""; }
+  }
+  o += "</trkseg></trk></gpx>\n";
+  web.sendContent(o);
+  web.sendContent("");
+  fclose(f);
+}
+
+// Ham kayit (grafik sayfasi indirir): baslik + satirlar, oldugu gibi
+static void kayitHam() {
+  long no = web.arg("no").toInt();
+  char yol[32];
+  kayitYolu(yol, sizeof yol, (uint32_t)no);
+  if (kayitDosya && (uint32_t)no == kayitNo) kayitBosalt(true);       // acik kaydin son verisi de gelsin
+  FILE *f = fopen(yol, "rb");
+  if (!f) { web.send(404, "text/plain", "kayit yok"); return; }
+  struct stat st;
+  size_t boy = fstat(fileno(f), &st) == 0 ? (size_t)st.st_size : 0;
+  web.sendHeader("Cache-Control", "no-store");
+  web.setContentLength(boy);
+  web.send(200, "application/octet-stream", "");
+  static uint8_t tampon[4096];
+  size_t gonderilen = 0, n;
+  while (gonderilen < boy && (n = fread(tampon, 1, min(sizeof tampon, boy - gonderilen), f)) > 0) {
+    web.sendContent((const char *)tampon, n);
+    gonderilen += n;
+    bekciBesle();                                   // buyuk kayit saniyeler surer
+  }
+  fclose(f);
+}
+
+static void kayitGrafik() { web.send_P(200, "text/html; charset=utf-8", GRAFIK_HTML); }
+
 static void kayitIndir() {
   long no = web.arg("no").toInt();
   bool msl = web.arg("bicim") == "msl";
@@ -373,6 +564,7 @@ static void kayitIndir() {
     web.send(400, "text/plain", "taninmayan kayit");
     return;
   }
+  if (web.arg("bicim") == "gpx") { kayitGpx(f, b, no); return; }
   char ad[64];
   snprintf(ad, sizeof ad, "attachment; filename=trip_surus_%05ld.%s", no, msl ? "msl" : "csv");
   web.sendHeader("Content-Disposition", ad);
@@ -401,8 +593,24 @@ static void kayitIndir() {
   fclose(f);
 }
 
+// Sayi: Turkce virgul (US'de nokta)
+static String kayitOnd(float v, uint8_t hane) {
+  char b[16];
+  snprintf(b, sizeof b, "%.*f", hane, v);
+  if (!birimUS) for (char *p = b; *p; p++) if (*p == '.') *p = ',';
+  return String(b);
+}
+
+// "42:05" ya da "1:02:05"
+static String kayitSure(uint32_t sn) {
+  char b[16];
+  if (sn >= 3600) snprintf(b, sizeof b, "%lu:%02lu:%02lu", (unsigned long)(sn / 3600), (unsigned long)(sn / 60 % 60), (unsigned long)(sn % 60));
+  else            snprintf(b, sizeof b, "%lu:%02lu", (unsigned long)(sn / 60), (unsigned long)(sn % 60));
+  return String(b);
+}
+
 static void kayitSayfa() {
-  struct Ozet { uint32_t no; uint32_t boy; uint32_t satir; KayitBaslik b; };
+  struct Ozet { uint32_t no; uint32_t boy; uint32_t satir; KayitBaslik b; KayitOzet z; bool zVar; };
   static Ozet liste[64];
   uint16_t n = 0;
   DIR *d = opendir("/kayit");
@@ -426,42 +634,77 @@ static void kayitSayfa() {
       z.no = no;
       z.boy = st.st_size;
       z.satir = z.boy > sizeof(KayitBaslik) ? (z.boy - sizeof(KayitBaslik)) / sizeof(KayitSatir) : 0;
+      z.zVar = false;
       memset(&z.b, 0, sizeof z.b);
       if (kayitDosya && no == kayitNo) { z.b = kayitBas; z.satir = kayitSatirSay; }
       else {
         FILE *f = fopen(yol, "rb");
         if (f) { fread(&z.b, sizeof z.b, 1, f); fclose(f); }
+        kayitOzetYolu(yol, sizeof yol, no);
+        f = fopen(yol, "rb");
+        if (f) { z.zVar = fread(&z.z, sizeof z.z, 1, f) == 1 && memcmp(z.z.imza, "OZT1", 4) == 0; fclose(f); }
       }
     }
     closedir(d);
   }
   for (uint16_t i = 1; i < n; i++) for (uint16_t j = i; j > 0 && liste[j - 1].no < liste[j].no; j--) { Ozet t = liste[j]; liste[j] = liste[j - 1]; liste[j - 1] = t; }
+  web.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  web.send(200, "text/html; charset=utf-8", "");
   String h = F("<!DOCTYPE html><html lang=tr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-               "<title>Surus kayitlari</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;"
-               "margin:20px;max-width:640px}table{border-collapse:collapse;width:100%}td,th{padding:8px 6px;border-bottom:1px solid #222;"
-               "text-align:left;font-size:14px}a{color:#4a9eff}button{font-size:15px;padding:10px 14px;border:0;border-radius:8px;"
-               "background:#e0262e;color:#fff}p{color:#888;font-size:13px}</style></head><body><h2>Surus kayitlari</h2>");
-  h += "<p>Hafiza: %" + String(kayitToplam ? (unsigned long)((uint64_t)kayitKullanilan * 100 / kayitToplam) : 0UL) + " dolu, " + String(n) +
-       " kayit. Excel: Turkce Excel'de cift tikla acilir. MSL: MegaLogViewer.</p><table><tr><th>No</th><th>Baslangic</th><th>Sure</th><th>Boyut</th><th>Indir</th></tr>";
+               "<title>Sürüş kayıtları</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#0b0d10;color:#eee;"
+               "margin:0 auto;padding:12px 16px 30px;max-width:640px}a{color:#4a9eff}button{font-size:15px;padding:10px 14px;border:0;"
+               "border-radius:8px;background:#e0262e;color:#fff}p{color:#8a929b;font-size:13px}.k{background:#15191d;border-radius:12px;"
+               "padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.45}.k .u{font-size:15px}.k i{font-style:normal;font-size:11px;"
+               "color:#8a929b;border:1px solid #2a3038;border-radius:9px;padding:1px 7px;margin-left:5px}.k i.s{color:#3ddc97;"
+               "border-color:#3ddc97}.a{color:#8a929b;font-size:13px}.l{margin-top:4px;font-size:13px}</style></head><body>"
+               "<h2>Sürüş kayıtları</h2>");
+  h += "<p>Hafıza: %" + String(kayitToplam ? (unsigned long)((uint64_t)kayitKullanilan * 100 / kayitToplam) : 0UL) + " dolu, " + String(n) +
+       F(" kayıt. Grafik telefonda çizilir, internet gerekmez. Excel: Türkçe Excel'de çift tıkla açılır. MSL: MegaLogViewer. "
+         "GPX: GPS izi, harita uygulamaları için.</p>");
+  web.sendContent(h);
+  const char *us = birimUS ? "&us=1" : "";
   for (uint16_t i = 0; i < n; i++) {
     const Ozet &z = liste[i];
-    uint32_t satir = z.satir;
-    char bas[40] = "saat yok";
-    if (z.b.zamanVar) {
-      long t = (long)z.b.saat * 3600 + z.b.dakika * 60 + z.b.saniye - (long)z.b.zamanMs / 1000 + 3 * 3600;
-      t = ((t % 86400) + 86400) % 86400;
-      snprintf(bas, sizeof bas, "%02u.%02u.%04u %02ld:%02ld", z.b.gun, z.b.ay, z.b.yil, t / 3600, t / 60 % 60);
+    bool acik = kayitDosya && z.no == kayitNo;
+    char bas[24] = "saat yok";
+    if (z.b.zamanVar) {                                   // yerel saat (UTC+3), gun donumu dahil
+      int64_t t = kayitBasMsUtc(z.b) / 1000 + 3 * 3600;
+      int y; unsigned m, g;
+      kayitGunTarih((int32_t)(t / 86400), y, m, g);
+      long sn = (long)(t % 86400);
+      snprintf(bas, sizeof bas, "%02u.%02u.%04d %02ld:%02ld", g, m, y, sn / 3600, sn / 60 % 60);
     }
-    char sat[220];
-    snprintf(sat, sizeof sat, "<tr><td>%lu%s%s%s</td><td>%s</td><td>%lu dk %02lu sn</td><td>%lu KB</td><td><a href='/kayit/indir?no=%lu&bicim=csv'>Excel</a> &middot; "
-             "<a href='/kayit/indir?no=%lu&bicim=msl'>MSL</a></td></tr>", (unsigned long)z.no, z.b.parca ? " (devam)" : "", z.b.demo ? " (demo)" : "",
-             (kayitDosya && z.no == kayitNo) ? " (suruyor)" : "", bas, (unsigned long)(satir / 600), (unsigned long)(satir / 10 % 60),
-             (unsigned long)(z.boy / 1024), (unsigned long)z.no, (unsigned long)z.no);
-    h += sat;
+    char no5[8];
+    snprintf(no5, sizeof no5, "%05lu", (unsigned long)z.no);
+    String c = "<div class=k><div class=u><b>" + String(no5) + "</b> &nbsp;" + bas;
+    if (z.b.parca) c += "<i>devam</i>";
+    if (z.b.demo) c += "<i>demo</i>";
+    if (acik) c += "<i class=s>sürüyor</i>";
+    c += "</div><div>" + kayitSure(z.zVar ? z.z.sureMs / 1000 : z.satir / 10);
+    if (z.zVar) {
+      const KayitOzet &o = z.z;
+      if (o.hizVar) c += " · " + kayitOnd(o.km * (birimUS ? KM_MI : 1.0f), 1) + (birimUS ? " mi" : " km");
+      if (o.litre > 0) {
+        c += " · " + kayitOnd(o.litre * (birimUS ? L_GAL : 1.0f), o.litre < 10 ? 2 : 1) + (birimUS ? " gal" : " L");
+        if (o.km >= 1) c += birimUS ? " (" + kayitOnd(o.km * KM_MI / (o.litre * L_GAL), 1) + " MPG)" : " (" + kayitOnd(o.litre / o.km * 100, 1) + " L/100)";
+      }
+      c += "</div><div class=a>En yüksek: ";
+      if (o.hizVar) c += kayitOnd(o.maxHiz10 / 10.0f * (birimUS ? KM_MI : 1.0f), 0) + (birimUS ? " mph · " : " km/h · ");
+      c += String(o.maxRpm) + " rpm · CLT " + kayitOnd(birimUS ? o.maxClt * 1.8f + 32 : o.maxClt, 0) + (birimUS ? " °F" : " °C");
+      if (o.maxMap10 > 1060) c += " · boost " + (birimUS ? kayitOnd((o.maxMap10 / 10.0f - 101.3f) * KPA_PSI, 1) + " psi"
+                                                         : kayitOnd((o.maxMap10 / 10.0f - 101.3f) / 100.0f, 2) + " bar");
+    } else if (!acik) c += " <span class=a>· özet hazırlanıyor</span>";
+    char l[240];
+    snprintf(l, sizeof l, "</div><div class=l><a href='/kayit/grafik?no=%lu%s'>Grafik</a> · <a href='/kayit/indir?no=%lu&bicim=csv'>Excel</a> · "
+             "<a href='/kayit/indir?no=%lu&bicim=msl'>MSL</a>", (unsigned long)z.no, us, (unsigned long)z.no, (unsigned long)z.no);
+    c += l;
+    if (z.zVar && z.z.gps) c += " · <a href='/kayit/indir?no=" + String(z.no) + "&bicim=gpx'>GPX</a>";
+    c += " · <span class=a>" + (z.boy >= 1048576 ? kayitOnd(z.boy / 1048576.0f, 1) + " MB" : String(z.boy / 1024) + " KB") + "</span></div></div>";
+    web.sendContent(c);
   }
-  h += F("</table><form method=post action=/kayit/sil style='margin-top:24px'><label><input type=checkbox name=eminim value=1> Eminim</label> "
-         "<button>Butun kayitlari sil</button></form><p><a href='/'>Ana sayfa</a></p></body></html>");
-  web.send(200, "text/html; charset=utf-8", h);
+  web.sendContent(F("<form method=post action=/kayit/sil style='margin-top:24px'><label><input type=checkbox name=eminim value=1> Eminim</label> "
+                    "<button>Bütün kayıtları sil</button></form><p><a href='/'>Ana sayfa</a></p></body></html>"));
+  web.sendContent("");
 }
 
 // Butun kayitlar (acik olan haric); "Eminim" isaretli olmali
@@ -477,6 +720,8 @@ static void kayitSil() {
       if (!kayitAdi(e->d_name, no) || (kayitDosya && no == kayitNo)) continue;
       kayitYolu(yol, sizeof yol, no);
       if (unlink(yol) == 0) silinen++;
+      kayitOzetYolu(yol, sizeof yol, no);
+      unlink(yol);
     }
     closedir(d);
   }
@@ -491,4 +736,6 @@ void kayitWebKaydet() {
   web.on("/kayit", HTTP_GET, kayitSayfa);
   web.on("/kayit/indir", HTTP_GET, kayitIndir);
   web.on("/kayit/sil", HTTP_POST, kayitSil);
+  web.on("/kayit/grafik", HTTP_GET, kayitGrafik);
+  web.on("/kayit/ham", HTTP_GET, kayitHam);
 }

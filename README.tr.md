@@ -31,7 +31,10 @@ o araba var.
   bir satırda durur.
 - **Performans ölçer (GPS, 10 Hz):** 0-100 ve 100-200 km/h, 201 m ve 402 m, fren mesafesi, tur zamanlayıcı, G-metre.
 - **Sürüş kaydı:** her ECU paketinde bir satır (10 Hz), kartta yaklaşık 7 saat. Hafıza dolunca en eski kayıt silinir.
-  Excel ve MegaLogViewer biçiminde tarayıcıdan indirilir.
+  Excel, MegaLogViewer ve GPX biçiminde tarayıcıdan indirilir.
+- **Telefonda sürüş grafiği:** her kaydın özeti (süre, mesafe, en yüksek hız, devir, su sıcaklığı ve boost, harcanan yakıt)
+  ve devir, hız, su sıcaklığı grafikleri (istenirse diğer kanallar), hıza göre renkli GPS izi. İmleç her anın değerlerini
+  gösterir. İnternet gerekmez: cihazın kendi WiFi'si üzerinden çalışır.
 - **Kablosuz güncelleme:** ESP32 yazılımı (OTA) ve ekran dosyaları WiFi'den yüklenir; ekran için SD karta gerek yok.
   Yalnızca değişen 32 KB'lık parçalar yazılır ve her parça geri okunup doğrulanır.
 - **Kendini kurtarma:** yazılım takılırsa bekçi cihazı yeniden başlatır; WiFi'den gelen yeni sürüm ilk 60 saniyede
