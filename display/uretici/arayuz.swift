@@ -1119,7 +1119,7 @@ for (t, pill, pbg, pfg) in statusDefs {
   })
   if status0 < 0 { status0 = id }
 }
-let hint0 = addIcon(image(256, 24, BG) { text("demo: ortaya basılı tut", 256, 12, font(15, .regular), MUTED, 2) })
+let hint0 = addIcon(image(256, 24, BG) { text("demo: AYARLAR > GÖSTERGE", 256, 12, font(15, .regular), MUTED, 2) })
 saveJPEG(image(W, H, BG) {
   text("SPARK CORE-8 R2", 400, 452, font(14, .semibold), MUTED, 1)
   text("%", 603, 415, font(17, .bold, mono: true), DIM)
