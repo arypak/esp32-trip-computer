@@ -1251,7 +1251,7 @@ void fuelDynamic() {
   bool ok = fuelConfigured();
 
   // Alt yazi: ayar yoksa ya da kalibrasyona kadar amber uyari
-  int8_t label = !ok ? 0 : (FUEL_CALIBRATED ? 2 : 1);
+  int8_t label = !ok ? 0 : (fuelCalibrated() ? 2 : 1);
 
   if (label != fuelLabelShown) {
     static const char *const FUEL_LABELS[3] = { "AYAR GEREKLI", "TAHMINI", "" };

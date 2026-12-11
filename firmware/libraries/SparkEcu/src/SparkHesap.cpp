@@ -562,3 +562,46 @@ void bme280Hesapla(const Bme280Kalib &k, int32_t adcT, int32_t adcP, int32_t adc
     nemYuzde = (float)h;
   }
 }
+
+
+// ---------------- Yakit depo kalibrasyonu ve menzil ----------------
+
+// Oran: pompa / olculen (mevcut katsayiyla). Ilk kalibrasyonda enjektor ayari cok sasabilir: aralik genis.
+static const float DOLUM_MIN_L = 5.0f, DOLUM_ORAN_MIN = 0.5f, DOLUM_ORAN_MAX = 2.0f, DOLUM_ILK_MIN = 0.25f, DOLUM_ILK_MAX = 4.0f,
+                   DOLUM_MIN_KM = 20.0f;
+
+YakitDolumSonuc yakitDolum(YakitKal &k, float olculenL, float pompaL, float yolKm) {
+  if (!k.referans || !(pompaL > 0.0f)) { k.referans = true; k.ekL = 0.0f; return DOLUM_OLCUM_BASLADI; }
+  if (!(olculenL >= DOLUM_MIN_L)) { k.referans = true; k.ekL = 0.0f; return DOLUM_OLCUM_AZ; }
+  float alinan = pompaL + k.ekL;                   // bu depoda alinan: tam dolum + aradaki kismi dolumlar
+  float oran = alinan / olculenL;
+  float omin = k.dolum ? DOLUM_ORAN_MIN : DOLUM_ILK_MIN, omax = k.dolum ? DOLUM_ORAN_MAX : DOLUM_ILK_MAX;
+  if (!(oran >= omin && oran <= omax)) return DOLUM_TUTARSIZ;
+  k.pompaL += alinan;
+  k.hamL   += olculenL / (k.katsayi > 0.0f ? k.katsayi : 1.0f);
+  if (k.dolum < 255) k.dolum++;
+  k.katsayi = k.pompaL / k.hamL;
+  if (yolKm >= DOLUM_MIN_KM) k.sonDepoL100 = alinan / yolKm * 100.0f;
+  k.referans = true;
+  k.ekL = 0.0f;
+  return DOLUM_KALIBRE;
+}
+
+bool yakitKismi(YakitKal &k, float pompaL) {
+  if (!k.referans || !(pompaL > 0.0f)) return false;
+  k.ekL += pompaL;
+  return true;
+}
+
+float yakitMenzilKm(const YakitKal &k, float depoL, float harcananL, float yolKm, float simdikiL100) {
+  if (!k.referans || !(depoL > 0.0f) || isnan(harcananL)) return NAN;
+  float ort;
+  if (yolKm >= 30.0f && simdikiL100 > 0.0f) ort = simdikiL100;
+  else if (k.sonDepoL100 > 0.0f)              ort = k.sonDepoL100;
+  else if (yolKm >= 5.0f && simdikiL100 > 0.0f) ort = simdikiL100;
+  else return NAN;
+  float kalan = depoL - harcananL + k.ekL;
+  if (kalan > depoL) kalan = depoL;
+  if (kalan <= 0.0f) return 0.0f;
+  return kalan / ort * 100.0f;
+}

@@ -991,6 +991,10 @@ let yakitCards: [(Glyph, String, [String])] = [(gFuel, "HARCANAN", ["L", "gal"])
 saveJPEG(imageH(W, H, hBG) {
   chromeStatic(2, title: "YAKIT")
   for (i, (g, l, u)) in yakitCards.enumerated() { cardBackFor(i, glyph: g, label: l, units: u, labels: nil, peak: false) }
+  // Sag ust koseler (MOTOR'daki MAX yeri): bu depoda harcanan para ve kalan menzil
+  ctext("TL", CX + CW - 24 - F(digW("small_card", "88888")), CYS[0] + 26, sf(10.5, "Bold"), hTXT3, align: 2, kern: 1.4)
+  ctext("MENZİL", CX + CW - 24 - F(digW("small_card", "8888")), CYS[2] + 26, sf(10.5, "Bold"), hTXT3, align: 2, kern: 1.4)
+  ctext("Yakıt alınca göstergeye uzun bas", GCX, 398, sf(11.5), hTXT3, align: 1)
 }, "\(OUT)/32/2.png")
 do {
   let p = 2
@@ -1001,10 +1005,19 @@ do {
   varIcon(p, "yak_etiket", 0x5033, x: Int(GCX) - 80, y: 356, vmin: 1, vmax: 2, iconMin: fuelTag0, iconMax: fuelTag0 + 1)
   varIcon(p, "yak_birim", 0x503F, x: Int(GCX) - 80, y: 278, vmin: 0, vmax: 3, iconMin: fuelUnit0, iconMax: fuelUnit0 + 3)
   cardControls(p, 0, base: 0x5034, prefix: "yak_kart", glyph: gFuel, label: "HARCANAN", units: ["L", "gal"], digits: 3, decimals: 2, bar: false,
-               alarm: false, dash: true)
+               alarm: false, dash: true, peak: (5, 0))
   cardControls(p, 1, base: 0x5038, prefix: "yak_kart", glyph: gAvg, label: "ORTALAMA", units: ["L/100", "MPG"], digits: 2, decimals: 1, bar: false,
                alarm: false, dash: true)
-  cardControls(p, 2, base: 0x503C, prefix: "yak_kart", glyph: gRoad, label: "YOL", units: ["km", "mi"], digits: 4, decimals: 1, bar: false, alarm: false)
+  cardControls(p, 2, base: 0x503C, prefix: "yak_kart", glyph: gRoad, label: "YOL", units: ["km", "mi"], digits: 4, decimals: 1, bar: false, alarm: false,
+               peak: (4, 0))
+  // Fiyat ya da menzil bilinmezken koselerde "--": rakam alaninin ustune ortu. Sol kenari en genis degerle ayni
+  // hizada (etikete degmez); genislik 8'in kati oldugu icin fazlasi saga tasar.
+  let sh = digH("small_card")
+  for (ad, vp, enGenis, kart) in [("yak_tutar_tire", 0x5330, "88888", 0), ("yak_menzil_tire", 0x5331, "8888", 2)] {
+    let dw = digW("small_card", enGenis)
+    let ik = addIcon(imageH(up8(dw), sh, hCARD) { ctext("--", F(dw), F(sh) / 2, sf(14, "Semibold"), hTXT3, align: 2) })
+    varIcon(p, ad, vp, x: Int(CX + CW) - 18 - dw, y: Int(CYS[kart]) + 26 - sh / 2, vmin: 1, vmax: 1, iconMin: ik, iconMax: ik)
+  }
   chromeControls(p, tab: 2)
 }
 
@@ -2082,6 +2095,65 @@ do {
   artVar(p, "sis_dis_c", 0x5309, x: 738, y: 226 - th / 2, set: "tbl_white", digits: 2, decimals: 1, signed: true, right: true)
   for k in 0..<4 { artVar(p, "sis_giris\(k)", 0x530A + k, x: 420 + k * 88, y: 310 - th / 2, set: "tbl_white", digits: 1, decimals: 2) }
   chromeControls(p, tab: 5)
+}
+
+// ===== SAYFA 18: YAKIT ALIMI (tam/kismi dolum, yakit kalibrasyonu; YAKIT'ta ortaya uzun basinca, ayarlar.ino + yakit_dolum.ino) =====
+let dolumDurum0 = stateIcon("İLK TAM DOLUM: ÖLÇÜM BAŞLAR", hWARN, w: 328)
+for (s, c) in [("KALİBRASYONA HAZIR", hOK), ("BU DEPODA ÖLÇÜM AZ (5 L ALTI)", hWARN), ("KATSAYI GÜNCELLENDİ", hOK), ("ÖLÇÜM BAŞLADI", hOK),
+               ("ÖLÇÜM AZDI: YENİDEN BAŞLADI", hWARN), ("TUTARSIZ: KAYDEDİLMEDİ", hDANGER), ("KALİBRASYON SIFIRLANDI", hWARN),
+               ("KISMİ DOLUM EKLENDİ", hOK), ("KISMİ SAYILMADI: ÖLÇÜM YOK", hWARN)] {
+  _ = stateIcon(s, c, w: 328)
+}
+let dolumSecim = addIcon(imageH(8, 72, hCARD) { fill(C, rr(0, 0, 4, 72, 2), hBRAND) })          // secili alanin sol cizgisi
+let dolumBirim0 = addIcon(imageH(48, 32, hCARD) { ctext("L", 0, 16, sf(18), hTXT2) })
+_ = addIcon(imageH(48, 32, hCARD) { ctext("gal", 0, 16, sf(18), hTXT2) })
+let dolumBirimK0 = addIcon(imageH(32, 32, hCARD) { ctext("L", 0, 16, sf(13), hTXT2) })
+_ = addIcon(imageH(32, 32, hCARD) { ctext("gal", 0, 16, sf(13), hTXT2) })
+defines["DOLUM_ALAN0_Y0"] = 64; defines["DOLUM_ALAN1_Y0"] = 168; defines["DOLUM_ALAN_H"] = 92; defines["DOLUM_ALAN_X1"] = 388
+defines["DOLUM_TUS_X0"] = 404; defines["DOLUM_TUS_Y0"] = 64; defines["DOLUM_TUS_W"] = 120; defines["DOLUM_TUS_H"] = 64; defines["DOLUM_TUS_ARA"] = 8
+defines["DOLUM_BTN_Y0"] = 356; defines["DOLUM_BTN_H"] = 48; defines["DOLUM_IPTAL_X1"] = 524; defines["DOLUM_KISMI_X0"] = 532; defines["DOLUM_KISMI_X1"] = 652
+defines["DOLUM_KAYDET_X0"] = 660
+defines["DOLUM_KATSAYI_Y0"] = 318; defines["DOLUM_KATSAYI_Y1"] = 358
+defines["DOLUM_DEPO_Y0"] = 362; defines["DOLUM_DEPO_Y1"] = 400; defines["DOLUM_EKSI_X0"] = 276; defines["DOLUM_ARTI_X0"] = 332; defines["DOLUM_PM_W"] = 48
+saveJPEG(imageH(W, H, hBG) {
+  gBack(C, 22, 16, hTEXT)
+  ctext("YAKIT ALIMI", 44, 27, sfd(22), hTEXT, kern: 1.8)
+  ctext("Depo dolduysa TAM DOLUM, dolmadıysa KISMİ", 788, 27, sf(12), hTXT3, align: 2)
+  hairline(C, TOP_SEP)
+  panel(24, 64, 364, 92)
+  ctext("POMPADAKİ MİKTAR", 44, 84, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  panel(24, 168, 364, 92)
+  ctext("ÖDENEN TUTAR (İSTEĞE BAĞLI)", 44, 188, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  ctext("TL", 372, 228, sf(18), hTXT2, align: 2)
+  panel(24, 272, 364, 132)
+  fill(C, rr(36, 316, 340, 1, 0.5), 0x181C21)
+  ctext("KATSAYI", 44, 337, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  ctext("tam dolum", 256, 337, sf(12), hTXT2)
+  ctext("DEPO HACMİ", 44, 381, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  button(276, 362, 48, 38, "−", small: true)
+  button(332, 362, 48, 38, "+", small: true)
+  for (k, s) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "SİL"].enumerated() {
+    button(404 + F(k % 3) * 128, 64 + F(k / 3) * 72, 120, 64, s, small: s.count > 1)
+  }
+  button(404, 356, 120, 48, "İPTAL", small: true)
+  button(532, 356, 120, 48, "KISMİ", small: true)
+  panel(660, 356, 120, 48)
+  stroke(C, rr(660.5, 356.5, 119, 47, 13.5), hOK, 1.5)
+  ctext("TAM DOLUM", 720, 380, sf(13, "Bold"), hOK, align: 1, kern: 1.2)
+}, "\(OUT)/32/18.png")
+do {
+  let p = 18
+  let ch = digH("card_white"), th = digH("tbl_white")
+  varIcon(p, "dolum_secim0", 0x5320, x: 24, y: 74, vmin: 1, vmax: 1, iconMin: dolumSecim, iconMax: dolumSecim)
+  varIcon(p, "dolum_secim1", 0x5321, x: 24, y: 178, vmin: 1, vmax: 1, iconMin: dolumSecim, iconMax: dolumSecim)
+  artVar(p, "dolum_litre", 0x5322, x: 332, y: 122 - ch / 2, set: "card_white", digits: 3, decimals: 2, right: true, vpmode: 6)
+  varIcon(p, "dolum_birim", 0x5324, x: 338, y: 106, vmin: 0, vmax: 1, iconMin: dolumBirim0, iconMax: dolumBirim0 + 1)
+  artVar(p, "dolum_tutar", 0x5326, x: 344, y: 226 - ch / 2, set: "card_white", digits: 5, decimals: 2, right: true, vpmode: 6)
+  varIcon(p, "dolum_durum", 0x5328, x: 40, y: 280, vmin: 0, vmax: 9, iconMin: dolumDurum0, iconMax: dolumDurum0 + 9)
+  artVar(p, "dolum_katsayi", 0x5329, x: 210, y: 337 - th / 2, set: "tbl_white", digits: 1, decimals: 3, right: true)
+  artVar(p, "dolum_adet", 0x532A, x: 250, y: 337 - th / 2, set: "tbl_white", digits: 3, right: true)
+  artVar(p, "dolum_depo", 0x532B, x: 232, y: 381 - th / 2, set: "tbl_white", digits: 3, right: true)
+  varIcon(p, "dolum_depo_birim", 0x532C, x: 236, y: 365, vmin: 0, vmax: 1, iconMin: dolumBirimK0, iconMax: dolumBirimK0 + 1)
 }
 
 // ---------------- kontroller.json ----------------

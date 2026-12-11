@@ -30,7 +30,8 @@
 // ════════════════════════════════════════════════════════════════
 
 static const uint8_t SAYFA_GORUNUM = 5, SAYFA_OZEL = 6, SAYFA_EKRAN = 7, SAYFA_GOSTERGE = 8, SAYFA_ALARMLAR = 9,
-                     SAYFA_DUZENLE = 10, SAYFA_GPS = 11, SAYFA_BAGLANTI = 15, SAYFA_KAYIT = 16;
+                     SAYFA_DUZENLE = 10, SAYFA_GPS = 11, SAYFA_BAGLANTI = 15, SAYFA_KAYIT = 16,
+                     SAYFA_DOLUM = 18;   // YAKIT ALIMI: yan menude yok, YAKIT'ta ortaya uzun basinca (yakit_dolum.ino)
 
 static bool          setOpen    = false;
 static uint8_t       setPage    = SAYFA_GORUNUM;
@@ -39,6 +40,7 @@ static int8_t        holdBtn    = -1;      // basili +/-: 0 alt-, 1 alt+, 2 ust-
                                                // 8 gece isigi-, 9 gece isigi+
 static unsigned long holdNextMs = 0;
 static unsigned long setLastMs  = 0;
+static unsigned long setBasMs   = 0;      // son dokunusun basladigi an (YAKIT ALIMI: KATSAYI'ya uzun basis)
 
 bool settingsIsOpen() { return setOpen; }
 uint8_t settingsPage() { return setPage; }
@@ -393,6 +395,7 @@ void settingsUpdate(unsigned long now) {
     case SAYFA_GPS:      gpsYaz();        break;
     case SAYFA_BAGLANTI: baglantiYaz();   break;
     case SAYFA_KAYIT:    kayitYaz();      break;
+    case SAYFA_DOLUM:    dolumYaz(now);   break;
   }
 }
 
@@ -416,6 +419,12 @@ static int8_t stepButtonAt(int16_t x, int16_t y) {
       if (x >= 700 && x < 788) return 5;
     }
   }
+  else if (setPage == SAYFA_DOLUM) {
+    if (y >= DOLUM_DEPO_Y0 && y < DOLUM_DEPO_Y1) {
+      if (x >= DOLUM_EKSI_X0 && x < DOLUM_EKSI_X0 + DOLUM_PM_W) return 10;
+      if (x >= DOLUM_ARTI_X0 && x < DOLUM_ARTI_X0 + DOLUM_PM_W) return 11;
+    }
+  }
   else if (setPage == SAYFA_EKRAN) {
     if (y >= 92 && y < 156) {
       if (x >= 220 && x < 292) return 6;
@@ -433,7 +442,8 @@ static void stepButton(int8_t b) {
   if (b <= 3)      editorStep(b);
   else if (b <= 5) kirmiziAdim(b == 5 ? 1 : -1);
   else if (b <= 7) { blSeviye = b == 7 ? min<uint8_t>(blSeviye + 1, 9) : (blSeviye > 0 ? blSeviye - 1 : 0); isikOnizle(blSeviye); }
-  else             { geceSeviye = b == 9 ? min<uint8_t>(geceSeviye + 1, 9) : (geceSeviye > 0 ? geceSeviye - 1 : 0); isikOnizle(geceSeviye); }
+  else if (b <= 9) { geceSeviye = b == 9 ? min<uint8_t>(geceSeviye + 1, 9) : (geceSeviye > 0 ? geceSeviye - 1 : 0); isikOnizle(geceSeviye); }
+  else             depoAdim(b == 11 ? 1 : -1);
   setLastMs = 0;                       // degeri hemen yaz
 }
 
@@ -450,6 +460,7 @@ static void geceParlaklikX(int16_t x) {
 }
 
 void settingsTouchDown(int16_t x, int16_t y, unsigned long now) {
+  setBasMs = now;
   int8_t b = stepButtonAt(x, y);
   if (b >= 0) {
     holdBtn = b;
@@ -474,6 +485,7 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
     uiPrefs.putUChar("gece_bl", geceSeviye);
     backlightApply();                  // onizlemeden etkin seviyeye don
   }
+  if (setPage == SAYFA_DOLUM && wasHold) uiPrefs.putUChar("depo_l", depoL);
   if (wasHold) return;
 
   // Geri: duzenlemeden listeye, ozel renkten gorunume, yoksa ayarlardan cikis
@@ -481,6 +493,13 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
     if (setPage == SAYFA_DUZENLE)   settingsGo(SAYFA_ALARMLAR);
     else if (setPage == SAYFA_OZEL) settingsGo(SAYFA_GORUNUM);
     else                            settingsClose();
+    return;
+  }
+
+  // YAKIT ALIMI'nda yan menu yok: alanlar, tus takimi, dugmeler
+  if (setPage == SAYFA_DOLUM) {
+    dolumDokun(x, y, now - setBasMs);
+    setLastMs = 0;
     return;
   }
 

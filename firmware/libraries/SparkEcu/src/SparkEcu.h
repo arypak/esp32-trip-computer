@@ -119,13 +119,12 @@ bool  wbo2HeaterOn();
 //   L/saat = adet x debi(cc/dk) x (PW - olu zaman) x RPM x puskurtme / 2.000.000
 //
 // Enjektor debisi, adedi ve puskurtme sayisi formulde tek bir carpan
-// olusturur. O carpan depo dolumuyla dogrudan olculur; enjektorun ne
-// oldugunu bilmek gerekmez:
-//   1. Depoyu tam doldur, YAKIT sayfasinda ortaya uzun bas (sayac sifirlanir)
-//   2. Normal kullan (toplam NVS'de, kontak kapaninca silinmez)
-//   3. Tekrar tam doldur: FUEL_CAL = pompadaki L / ekrandaki TOPLAM,
-//      FUEL_CALIBRATED = true
-// O zamana kadar ekran "TAHMINI" yazar.
+// olusturur. O carpan depo dolumuyla cihazda olculur (fuelFillUp; hesap
+// SparkHesap yakitDolum, NVS "sparkfuel"); enjektorun ne oldugunu bilmek
+// gerekmez. Ekranda: YAKIT sayfasinda ortaya uzun bas, YAKIT ALIMI sayfasina
+// pompadaki litreyi gir. Ilk tam dolum olcumu baslatir, sonrakiler katsayiyi
+// duzeltir (toplam pompa L / toplam ham L). Aradaki kismi dolumlar (KISMI) not
+// edilir, sonraki tam dolumda sayilir. O zamana kadar ekran "TAHMINI" yazar.
 //
 // Alan tanimlari VemsTune'un kendi dosyasindan (vems.hu:
 // vemsTune-v3-1.2.11.ini + include/page-config-*.ini), degerler ECU
@@ -160,9 +159,6 @@ static const int   INJ_PER_CYCLE   = 1;       // ECU: (alternateCyl+1) / divider
 
 // ECU inj_deadtime (45 3F 38 32 2C x 16 us): 8, 10, 12, 14, 16 V
 static const float INJ_DEAD_TABLE_MS[5] = { 1.104f, 1.008f, 0.896f, 0.800f, 0.704f };
-static const float FUEL_CAL        = 1.0f;    // depo kalibrasyonu: pompadaki L / ekrandaki L
-static const bool  FUEL_CALIBRATED = false;   // depo kalibrasyonu yapildi mi
-
 bool  fuelConfigured();
 float getFuelRateLph();     // anlik L/saat; ayarsizsa NAN
 float getInjectorDeadMs();  // aku voltajina gore enjektor olu zamani, ms
@@ -172,7 +168,19 @@ float getEngineRunMin();    // son sifirlamadan beri motorun calistigi dakika
 float getTripKm();          // son sifirlamadan beri GPS ile gidilen km (kontak kapaninca silinmez)
 float getFuelAvgL100();     // son sifirlamadan beri ortalama L/100 km; 1 km'den azsa NAN
 void  fuelAddKm(float km);  // SparkGps her GPS cozumunde cagirir
-void  resetFuelTrip();      // depo dolunca: litre, yol ve sureyi sifirlar, kaydeder
+void  resetFuelTrip();      // elle sifirlama: litre, yol ve sure 0; depo olcumu bozulur (kalibrasyona sayilmaz)
+
+// Depo kalibrasyonu ve menzil (cihazda, NVS "sparkfuel"; ekran: YAKIT ALIMI sayfasi)
+void    fuelBegin();             // sayaclari ve kalibrasyonu yukler (bir kez; ecuBegin de cagirir, ECU'suz kartta setup)
+float   fuelCal();               // olcum katsayisi (1: kalibre edilmedi)
+bool    fuelCalibrated();        // en az bir tam dolumla kalibre edildi mi
+uint8_t fuelCalCount();          // kalibrasyona giren tam dolum sayisi
+bool    fuelTankRef();           // sayac bir tam dolumda basladi mi (bu depodaki olcum ve menzil gecerli)
+uint8_t fuelFillUp(float pumpL); // tam dolum, pompadaki L (0: girilmedi). YakitDolumSonuc; TUTARSIZ disinda sayaclar sifirlanir
+bool    fuelPartial(float pumpL); // kismi dolum, pompadaki L: sonraki tam dolumda sayilir; depo olcumu yoksa false
+void    fuelCalReset();          // katsayi 1'e doner, depo olcumu bozulur
+float   fuelRangeKm(float tankL);  // kalan yakitla menzil, km; bilinmiyorsa NAN
+void    fuelDebugSet(float usedL, float km);   // masada deneme: bu deponun litre ve km sayacini elle ayarla
 
 // Yeni paket geldikce cagrilir (ecuPoll kendisi cagiriyor); gecen
 // sureyle anlik tuketimi carpip toplar. 2 sn'den uzun bosluklar

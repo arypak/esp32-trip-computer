@@ -10,7 +10,7 @@
 //  Ad alanlari: "sierraui" (ekran ve ayarlar, trip_computer.ino) ve "sparkfuel" (yakit / yol sayaclari, SparkEcu).
 //  - Hic tasinmayanlar (karta ozel): cihazin kendi ag adi ve sifresi, kayit sayaci, guncelleme durumu.
 //  - Yalniz istenirse yuklenenler (olcum verisi, masada demo ile birikir): yolculuk, yakit sayaclari,
-//    performans dereceleri, tur cizgisi, barometre gecmisi, son konum.
+//    performans dereceleri, tur cizgisi, barometre gecmisi, son konum. Yakit kalibrasyonu (katsayi) ayar sayilir.
 //  - Hotspot sifresi dosyaya yalniz istenirse girer (dosya duz metin).
 //  Yukleme bitince cihaz yeniden baslar: ayarlar acilista okunuyor.
 // ════════════════════════════════════════════════════════════════
@@ -28,6 +28,13 @@ static bool   yedekTasma = false;
 static bool yedekListede(const char *k, const char *const *liste, size_t n) {
   for (size_t i = 0; i < n; i++) if (strcmp(k, liste[i]) == 0) return true;
   return false;
+}
+
+// Olcum verisi mi (yalniz istenirse yuklenir). sparkfuel'de sayaclar veri; kalibrasyon (cal*, son100) ayar: ayni araba
+static bool yedekVeriMi(const char *ad, const char *k) {
+  static const char *const YAKIT_VERI[] = { "L", "h", "km", "ref" };
+  if (strcmp(ad, "sparkfuel") == 0) return yedekListede(k, YAKIT_VERI, sizeof YAKIT_VERI / sizeof *YAKIT_VERI);
+  return yedekListede(k, YEDEK_VERI, sizeof YEDEK_VERI / sizeof *YEDEK_VERI);
 }
 
 static const char *yedekTipAdi(nvs_type_t t) {
@@ -131,7 +138,7 @@ static int yedekSatirYaz(char *satir, bool veri) {
   for (const char *a : YEDEK_AD) if (strcmp(ad, a) == 0) adOk = true;
   if (!adOk) return -1;
   if (yedekListede(k, YEDEK_HIC, sizeof YEDEK_HIC / sizeof *YEDEK_HIC)) return 0;
-  if (!veri && (strcmp(ad, "sparkfuel") == 0 || yedekListede(k, YEDEK_VERI, sizeof YEDEK_VERI / sizeof *YEDEK_VERI))) return 0;
+  if (!veri && yedekVeriMi(ad, k)) return 0;
   nvs_handle_t h;
   if (nvs_open(ad, NVS_READWRITE, &h) != ESP_OK) return -1;
   esp_err_t e = ESP_FAIL;

@@ -447,12 +447,79 @@ static void bmeTest() {
 }
 
 
+static void yakitTest() {
+  YakitKal k;
+  dogru("yeni kalibrasyon: katsayi 1, referans yok", k.katsayi == 1.0f && !k.referans && k.dolum == 0);
+  dogru("ilk tam dolum (referans yok) -> OLCUM_BASLADI", yakitDolum(k, 0.0f, 43.0f, 0.0f) == DOLUM_OLCUM_BASLADI && k.referans && k.dolum == 0);
+  dogru("ikinci dolum (40 L olculdu, pompada 44) -> KALIBRE", yakitDolum(k, 40.0f, 44.0f, 500.0f) == DOLUM_KALIBRE);
+  yakin("katsayi 44 / 40", k.katsayi, 1.1, 1e-6);
+  yakin("son depo ortalamasi 44 L / 500 km", k.sonDepoL100, 8.8, 1e-5);
+  dogru("dolum sayisi 1", k.dolum == 1);
+  dogru("ucuncu dolum (44 L olculdu = 40 ham, pompada 42) -> KALIBRE", yakitDolum(k, 44.0f, 42.0f, 480.0f) == DOLUM_KALIBRE);
+  yakin("katsayi toplamlardan: 86 / 80", k.katsayi, 1.075, 1e-6);
+  YakitKal once = k;
+  dogru("yanlis tuslama 432.7 L -> TUTARSIZ", yakitDolum(k, 40.0f, 432.7f, 500.0f) == DOLUM_TUTARSIZ);
+  dogru("TUTARSIZ hicbir seyi degistirmez", k.katsayi == once.katsayi && k.pompaL == once.pompaL && k.hamL == once.hamL &&
+                                            k.dolum == once.dolum && k.referans == once.referans);
+  dogru("oran 0.4 -> TUTARSIZ", yakitDolum(k, 40.0f, 16.0f, 500.0f) == DOLUM_TUTARSIZ);
+  dogru("3 L olculdu -> OLCUM_AZ, katsayi ayni", yakitDolum(k, 3.0f, 5.0f, 30.0f) == DOLUM_OLCUM_AZ && k.katsayi == once.katsayi && k.referans);
+  dogru("litre girilmedi -> OLCUM_BASLADI, katsayi ayni", yakitDolum(k, 30.0f, 0.0f, 300.0f) == DOLUM_OLCUM_BASLADI && k.katsayi == once.katsayi);
+  float son = k.sonDepoL100;
+  dogru("15 km'lik depo -> KALIBRE", yakitDolum(k, 10.0f, 10.5f, 15.0f) == DOLUM_KALIBRE);
+  dogru("20 km altinda son depo ortalamasi degismez", k.sonDepoL100 == son);
+  YakitKal n;
+  n.referans = true;
+  dogru("olculen NAN -> OLCUM_AZ", yakitDolum(n, NAN, 40.0f, 500.0f) == DOLUM_OLCUM_AZ);
+  dogru("pompa NAN -> OLCUM_BASLADI", yakitDolum(n, 40.0f, NAN, 500.0f) == DOLUM_OLCUM_BASLADI);
+
+  // Ilk kalibrasyon: enjektor ayari cok sasabilir, aralik 0,25..4; sonrakiler 0,5..2
+  YakitKal ilk;
+  ilk.referans = true;
+  dogru("ilk kalibrasyonda oran 3 -> KALIBRE", yakitDolum(ilk, 20.0f, 60.0f, 500.0f) == DOLUM_KALIBRE);
+  yakin("ilk kalibrasyon katsayisi 3", ilk.katsayi, 3.0, 1e-6);
+  dogru("ikinci dolumda oran 3 -> TUTARSIZ", yakitDolum(ilk, 60.0f, 180.0f, 500.0f) == DOLUM_TUTARSIZ);
+  YakitKal ilk2;
+  ilk2.referans = true;
+  dogru("ilk kalibrasyonda oran 5 -> TUTARSIZ", yakitDolum(ilk2, 10.0f, 50.0f, 500.0f) == DOLUM_TUTARSIZ);
+
+  // Kismi dolum: sonraki tam dolumun pompa litresine eklenir
+  YakitKal q;
+  dogru("referans yokken kismi dolum sayilmaz", !yakitKismi(q, 20.0f) && q.ekL == 0.0f);
+  q.referans = true;
+  dogru("kismi dolum 20 L sayildi", yakitKismi(q, 20.0f) && q.ekL == 20.0f);
+  dogru("kismi dolum 0 L sayilmaz", !yakitKismi(q, 0.0f) && q.ekL == 20.0f);
+  dogru("tam dolum: 50 L olculdu, pompada 30 + kismi 20 -> KALIBRE", yakitDolum(q, 50.0f, 30.0f, 600.0f) == DOLUM_KALIBRE);
+  yakin("katsayi (30 + 20) / 50", q.katsayi, 1.0, 1e-6);
+  yakin("son depo ortalamasi 50 L / 600 km", q.sonDepoL100, 50.0 / 6.0, 1e-4);
+  dogru("tam dolumdan sonra kismi toplam 0", q.ekL == 0.0f);
+  yakitKismi(q, 15.0f);
+  dogru("TUTARSIZ kismi toplami korur", yakitDolum(q, 40.0f, 400.0f, 500.0f) == DOLUM_TUTARSIZ && q.ekL == 15.0f);
+  dogru("litre girilmedi -> kismi toplam silinir", yakitDolum(q, 40.0f, 0.0f, 500.0f) == DOLUM_OLCUM_BASLADI && q.ekL == 0.0f);
+
+  YakitKal m;
+  m.referans = true;
+  yakin("menzil: 60 L depo, 20 L harcandi, 100 km'de 8 L/100 -> 500 km", yakitMenzilKm(m, 60.0f, 20.0f, 100.0f, 8.0f), 500.0, 1e-3);
+  dogru("menzil: ortalama yokken (yol 3 km) NAN", isnan(yakitMenzilKm(m, 60.0f, 1.0f, 3.0f, 33.0f)));
+  m.sonDepoL100 = 9.0f;
+  yakin("menzil: yol 10 km, son deponun ortalamasi", yakitMenzilKm(m, 60.0f, 2.0f, 10.0f, 20.0f), 58.0 / 9.0 * 100.0, 1e-3);
+  yakin("menzil: yol 40 km, bu deponun ortalamasi", yakitMenzilKm(m, 60.0f, 2.8f, 40.0f, 7.0f), 57.2 / 7.0 * 100.0, 1e-2);
+  yakin("menzil: harcanan depodan fazla -> 0", yakitMenzilKm(m, 60.0f, 61.0f, 700.0f, 8.0f), 0.0, 1e-9);
+  m.ekL = 20.0f;
+  yakin("menzil: kismi 20 L -> kalan 60 - 50 + 20", yakitMenzilKm(m, 60.0f, 50.0f, 600.0f, 10.0f), 300.0, 1e-3);
+  yakin("menzil: kalan depo hacmini asmaz", yakitMenzilKm(m, 60.0f, 10.0f, 100.0f, 10.0f), 600.0, 1e-3);
+  m.ekL = 0.0f;
+  m.referans = false;
+  dogru("menzil: referans yok -> NAN", isnan(yakitMenzilKm(m, 60.0f, 20.0f, 100.0f, 8.0f)));
+}
+
+
 int main() {
   gunesTest();
   konumTest();
   barometreTest();
   openMeteoTest();
   bmeTest();
+  yakitTest();
   printf("\n%d / %d test gecti%s\n", toplam - hata, toplam, hata ? "  <-- HATA VAR" : "");
   return hata ? 1 : 0;
 }

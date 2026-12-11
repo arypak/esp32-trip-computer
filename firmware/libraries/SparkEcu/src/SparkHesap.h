@@ -26,6 +26,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <math.h>                 // NAN (YakitKal)
 
 
 // ---------------- GUNES ----------------
@@ -132,3 +133,41 @@ void bme280KalibCoz(const uint8_t *b88, const uint8_t *be1, Bme280Kalib &k);
 // Kalibrasyon bos (dig_T1 == 0) ise ucu de NAN; dig_P1 == 0 ise basinc NAN.
 void bme280Hesapla(const Bme280Kalib &k, int32_t adcT, int32_t adcP, int32_t adcH,
                    float &tC, float &pHpa, float &nemYuzde);
+
+
+// ---------------- Yakit depo kalibrasyonu ve menzil ----------------
+//
+// Tuketim enjektor suresinden hesaplanir (SparkEcu). Enjektor debisi tahmini oldugu icin olcum bir katsayiyla
+// duzeltilir: katsayi = toplam pompa litresi / toplam ham litre (katsayisiz olculen). Her tam dolum toplamlara
+// eklenir; pompa farklari ortalanir, buyuk dolumlar daha cok agirlik tasir. Kalibrasyon icin sayacin bir tam
+// dolumda baslamis olmasi gerekir (referans). Aradaki kismi dolumlar (depo dolmadan alinan yakit) not edilir ve
+// sonraki tam dolumun pompa litresine eklenir: o depoda gercekte alinan yakit ikisinin toplami.
+
+struct YakitKal {
+  float   katsayi     = 1.0f;   // ham litre x katsayi = gercek litre
+  float   pompaL      = 0.0f;   // kalibrasyona giren toplam pompa litresi
+  float   hamL        = 0.0f;   // ayni depolarda katsayisiz olculen toplam
+  uint8_t dolum       = 0;      // kalibrasyona giren tam dolum sayisi
+  bool    referans    = false;  // sayac bir tam dolumda basladi: bu depodaki olcum gecerli
+  float   sonDepoL100 = NAN;    // son olculen deponun gercek ortalamasi (pompa / yol), L/100 km
+  float   ekL         = 0.0f;   // bu depoya kismi dolumlarla eklenen pompa litresi (sonraki tam dolumda sayilir)
+};
+
+enum YakitDolumSonuc : uint8_t {
+  DOLUM_OLCUM_BASLADI = 0,   // referans yoktu ya da litre girilmedi: olcum simdi basliyor
+  DOLUM_KALIBRE       = 1,   // katsayi guncellendi
+  DOLUM_OLCUM_AZ      = 2,   // bu depoda 5 litreden az olculdu: kalibrasyona girmedi, olcum yeniden basliyor
+  DOLUM_TUTARSIZ      = 3,   // pompa / olculen 0,5..2 disinda (ilk kalibrasyonda 0,25..4; yanlis tuslama?): hicbir sey degismedi
+};
+
+// Tam dolumda cagrilir. olculenL: bu depoda olculen litre (mevcut katsayiyla), pompaL: pompadaki litre
+// (0: girilmedi), yolKm: bu depoda gidilen yol. TUTARSIZ disinda referans baslar; cagiran sayaclari sifirlar.
+YakitDolumSonuc yakitDolum(YakitKal &k, float olculenL, float pompaL, float yolKm);
+
+// Kismi dolum (depo dolmadi), pompadaki litre. Referans yoksa sayilmaz (false): depoda ne kadar oldugu bilinmiyor.
+bool yakitKismi(YakitKal &k, float pompaL);
+
+// Kalan yakitla gidilebilecek yol (km); bilinmiyorsa NAN, yakit bittiyse 0. Ortalama: bu depoda 30 km'den
+// fazla gidildiyse bu deponunki, yoksa son olculen deponunki, o da yoksa 5 km'den sonra bu deponunki.
+// Kalan = depo - harcanan + kismi dolumlar (depo hacmini asmaz).
+float yakitMenzilKm(const YakitKal &k, float depoL, float harcananL, float yolKm, float simdikiL100);

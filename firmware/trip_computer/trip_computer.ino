@@ -48,7 +48,7 @@
 //   ust bar sag ucu (cark) ya da ust bara uzun basis: AYARLAR (ayarlar.ino)
 //   ust bar kisa: yanip sonen alarmi sustur, yoksa ekran isigi (100/60/30/10)
 //   sol / sag: onceki / sonraki sayfa; sekme: o sayfa
-//   orta uzun: YAKIT'ta yakit sayacini sifirla, ECU yokken demo ac/kapa
+//   orta uzun: YAKIT'ta YAKIT ALIMI (yakit kalibrasyonu, yakit_dolum.ino), ECU yokken demo ac/kapa
 //   kart uzun (MOTOR, HARITA): o kartin MAX degeri sifirlanir
 //   YOLCULUK: yolculuk kartina uzun = sifirla, rakim kartina uzun = evi kaydet
 //   PERFORMANS: DRAG/TUR secimi, ROLLOUT, CIZGI KOY; G-metreye uzun = en yuksekleri sil,
@@ -162,6 +162,8 @@ uint8_t blSeviye = 9;      // ekran isigi 0..9 = %10..%100
 uint8_t rpmMaxIdx = 1;     // devir gostergesi ust siniri: RPM_MAX_DEG[]
 static const uint16_t RPM_MAX_DEG[3] = { 7000, 8000, 9000 };
 bool birimUS = false;      // AYARLAR > EKRAN > BIRIMLER: ekranda US birimleri. Icerde (ECU, alarm, NVS) hep metrik.
+uint8_t  depoL      = 60;  // YAKIT ALIMI > DEPO HACMI, litre (NVS "depo_l"): menzil icin
+uint32_t yakitFiyat = 0;   // litre fiyati, kurus (YAKIT ALIMI'nda odenen tutardan; NVS "yakit_fiyat"): harcanan para
 float atmKpa = 101.3f;     // BOOST sifiri: kontak acik, motor dururken olculen MAP (yukseklik, sensor sapmasi)
 unsigned long atmOlcumMs = 0;   // atmKpa en son ne zaman olculdu (barometre)
 
@@ -659,7 +661,7 @@ static void yakitGuncelle() {
   bool ok = fuelConfigured();
 
   // Alt yazi: ayar yoksa AYAR GEREKLI, kalibrasyona kadar TAHMINI
-  yazD(VP_YAK_ETIKET, !ok ? 1 : (FUEL_CALIBRATED ? 0 : 2));
+  yazD(VP_YAK_ETIKET, !ok ? 1 : (fuelCalibrated() ? 0 : 2));
 
   float spd    = gpsSpeedKmh();
   bool  moving = !isnan(spd) && spd >= FUEL_MIN_KMH;
@@ -702,6 +704,15 @@ static void yakitGuncelle() {
   yazD(VP_YAK_KART2_BIRIM, birimUS ? 1 : 0);
   if (km < 1000.0f) { haneler(SP_YAK_KART2_DEGER_P2, 3, 1); yazD(VP_YAK_KART2_DEGER, i16(lroundf(km * 10))); }
   else              { haneler(SP_YAK_KART2_DEGER_P2, 4, 0); yazD(VP_YAK_KART2_DEGER, i16(lroundf(km))); }
+
+  // Kart koseleri: bu depoda harcanan para (fiyat YAKIT ALIMI'ndaki tutardan) ve kalan menzil (DEPO HACMI'yle)
+  bool tutarOk = ok && yakitFiyat > 0;
+  yazD(VP_YAK_TUTAR_TIRE, tutarOk ? 0 : 1);
+  yazD(VP_YAK_KART0_PIK, tutarOk ? (uint16_t)min(65535L, lroundf(getFuelUsedL() * yakitFiyat / 100.0f)) : 0);
+  float menzil = ok ? fuelRangeKm(depoL) : NAN;
+  if (!isnan(menzil) && birimUS) menzil *= KM_MI;
+  yazD(VP_YAK_MENZIL_TIRE, isnan(menzil) ? 1 : 0);
+  yazD(VP_YAK_KART2_PIK, isnan(menzil) ? 0 : (uint16_t)min(9999L, lroundf(menzil)));
 }
 
 // ---------------- DURUM: ECU isiklari, baglanti ve tablo (4 Hz) ----------------
@@ -900,6 +911,8 @@ void backlightBegin() {
   }
   for (uint8_t k = 0; k < 3; k++) if (ozelRenk[k] >= PALET_N) ozelRenk[k] = 0;
   birimUS = uiPrefs.getUChar("birim", 0) == 1;
+  depoL      = (uint8_t)constrain(uiPrefs.getUChar("depo_l", 60), 10, 150);
+  yakitFiyat = uiPrefs.getULong("yakit_fiyat", 0);
   sesAcik    = uiPrefs.getUChar("ses", 1) == 1;
   geceMod    = uiPrefs.getUChar("gece", 0) == 1 ? 1 : 0;
   geceSeviye = min<uint8_t>(uiPrefs.getUChar("gece_bl", 2), 9);
@@ -944,10 +957,10 @@ void handleTouch(unsigned long now) {
     if (pressed) {
       if (!touchHeld) {
         if (now - lastTouchMs >= 80) {
-          touchHeld = true; touchDownMs = now; touchX = tpX; touchY = tpY;
+          touchHeld = true; touchLongDone = false; touchDownMs = now; touchX = tpX; touchY = tpY;
           settingsTouchDown(touchX, touchY, now);
         }
-      } else {
+      } else if (!touchLongDone) {
         touchX = tpX; touchY = tpY;
         settingsTouchMove(touchX, touchY, now);
       }
@@ -955,7 +968,9 @@ void handleTouch(unsigned long now) {
     else if (touchHeld) {
       touchHeld = false;
       lastTouchMs = now;
-      settingsTouchUp(touchX, touchY, now);
+      // Ayarlar gosterge sayfasinda uzun basisla acildiysa (ust bar, YAKIT ALIMI) o parmagin kalkmasi ayarlarda
+      // dokunus sayilmaz: yoksa ust barin solunda acilan ayarlar hemen kapanir, YAKIT ALIMI'nda tutar alani secilirdi
+      if (!touchLongDone) settingsTouchUp(touchX, touchY, now);
     }
     return;
   }
@@ -984,8 +999,8 @@ void handleTouch(unsigned long now) {
       }
       else if (touchY < TAB_Y && touchX >= MID_X0 && touchX <= MID_X1) {
         touchLongDone = true;
-        // YAKIT sayfasinda uzun basis: depo dolunca yakit sayacini sifirlar
-        if (uiState == UI_DASH && page == 2) resetFuelTrip();
+        // YAKIT sayfasinda uzun basis: YAKIT ALIMI (pompadaki litre, kalibrasyon; yakit_dolum.ino)
+        if (uiState == UI_DASH && page == 2) dolumAc();
         else                                 toggleDemo();
       }
     }
@@ -1085,6 +1100,9 @@ static void seriKomut() {
       else if (strcmp(satir, "sustur") == 0) alarmAcknowledge();     // ust bara kisa dokunusla ayni
       else if (strcmp(satir, "kayit") == 0) kayitDurumYaz();
       else if (strcmp(satir, "alarmdene") == 0) alarmDeneBaslat();
+      else if (strcmp(satir, "yakitdene") == 0) fuelDebugSet(40.0f, 500.0f);     // bu depo: 40 L, 500 km
+      else if (strncmp(satir, "dolum ", 6) == 0) fuelFillUp((float)atof(satir + 6));   // tam dolum, pompadaki L
+      else if (strncmp(satir, "kismi ", 6) == 0) fuelPartial((float)atof(satir + 6));  // kismi dolum, pompadaki L
       else if (strcmp(satir, "cokme_dene") == 0) korumaCokmeDene();
       else if (strcmp(satir, "donma_dene") == 0) korumaDonmaDene();
       n = 0;
@@ -1113,6 +1131,7 @@ void setup() {
   yolBaslat();        // yolculuk, ev, son konum, barometre gecmisi
   baglantiBaslat();   // WiFi kapali baslar; BME280 aranir
   kayitBaslat();      // surus kaydi: dosya sistemi ayri gorevde baglanir
+  fuelBegin();        // yakit sayaclari ve kalibrasyon (ECU'suz kartta da; ecuBegin yeniden yuklemez)
   korumaBaslat();     // WiFi'den gelen yeni surum mu, onceki geri mi alindi (koruma.ino)
   gpsOrnekBagla(gpsOrnekGeldi);
 

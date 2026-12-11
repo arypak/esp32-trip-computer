@@ -112,7 +112,10 @@ for ri in (0, 1, 2, 5):      # BUZ, KLASIK, KOR, NEON
         karolar(v, 17, g)
         v.update({VP['yak_deger']: 84, VP['yak_etiket']: 2, VP['yak_kart0_deger']: 1260, VP['yak_kart1_deger']: 91,
                   VP['yak_kart2_deger']: 1384, VP['sekme_alarm1']: 1})
+        v.update({VP['yak_kart0_pik']: 812, VP['yak_kart2_pik']: 486})
         out.append(('yakit', render(2, v, centered=(VP['yak_deger'],))))
+        v.update({VP['yak_tutar_tire']: 1, VP['yak_menzil_tire']: 1})
+        out.append(('yakit_bos', render(2, v, centered=(VP['yak_deger'],))))
         v = chrome(vg)
         v.update({VP['durum_isik0']: 1, VP['durum_isik7']: 1, VP['durum_bag']: 1, VP['durum_sayac0']: 15320, VP['durum_sayac1']: 2,
                   VP['durum_sayac2']: 0})
@@ -124,6 +127,9 @@ for ri in (0, 1, 2, 5):      # BUZ, KLASIK, KOR, NEON
              VP['sis_hafiza']: 1, VP['sis_hafiza_mb']: 99, VP['sis_dis']: 1, VP['sis_dis_c']: 127, VP['sis_giris0']: 329,
              VP['sis_giris1']: 41, VP['sis_giris2']: 330, VP['sis_giris3']: 52})
         out.append(('durum_sistem', render(17, s)))
+        d = {VP['dolum_secim0']: 1, VP['dolum_litre']: 4327, VP['dolum_birim']: 0, VP['dolum_tutar']: 215440, VP['dolum_durum']: 2,
+             VP['dolum_katsayi']: 1075, VP['dolum_adet']: 2, VP['dolum_depo']: 60, VP['dolum_depo_birim']: 0}
+        out.append(('dolum', render(18, d)))
 
         # US: MOTOR boost (psi) ve vakum (inHg), YAKIT MPG
         r = {VP['gaz_cubuk']: IB['gaz'] + cb * NGAZ}

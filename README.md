@@ -21,6 +21,9 @@ Sierra, and the boot animation shows that car.
 - **Six pages:** MOTOR (rpm, boost/vacuum, coolant and intake air temperature), HARİTA (tuning map: ignition advance, VE,
   injectors), YAKIT (instant and average fuel consumption), YOLCULUK (trip: compass, altitude, distance and direction home,
   sunrise/sunset, weather), PERFORMANS (performance meter) and DURUM (ECU diagnostics).
+- **Fuel calibration:** consumption is computed from the injector pulse width. After refuelling you type in the litres
+  from the pump and the device corrects its own estimate; partial fill-ups count too. The YAKIT page shows the range left
+  in the tank and what this tank's fuel has cost so far.
 - **Alarms:** values turn yellow near a limit and flash red beyond it, with the display's own buzzer and an optional red
   warning LED. Shift light at the rev limit. All limits are set on the screen.
 - **GPS performance meter (10 Hz):** 0-100 and 100-200 km/h, 201 m (1/8 mile) and 402 m (1/4 mile), braking distance,

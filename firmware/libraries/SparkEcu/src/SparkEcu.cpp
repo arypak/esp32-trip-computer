@@ -5,6 +5,7 @@
 // SparkEcu: aciklama ve API SparkEcu.h'da.
 
 #include "SparkEcu.h"
+#include "SparkHesap.h"      // yakit kalibrasyonu (yakitDolum, yakitMenzilKm)
 #include <EspUsbHost.h>
 #include <Preferences.h>
 
@@ -375,6 +376,7 @@ bool wbo2HeaterOn() {
 // YAKIT TUKETIMI (formul ve araca ozel degerler SparkEcu.h'da)
 // ============================================================
 
+static YakitKal      fuelKal;              // depo kalibrasyonu (SparkHesap.h)
 static float         fuelUsedL  = 0.0f;
 static float         runHours   = 0.0f;
 static float         tripKm     = 0.0f;
@@ -393,8 +395,12 @@ static bool          fuelDirty   = false;
 static unsigned long lastSaveMs  = 0;
 
 
+static bool fuelLoaded = false;
+
 static void fuelLoad() {
 
+  if (fuelLoaded) return;
+  fuelLoaded = true;
   fuelPrefsOk = fuelPrefs.begin("sparkfuel", false);
 
   if (!fuelPrefsOk) {
@@ -407,6 +413,31 @@ static void fuelLoad() {
   tripKm    = fuelPrefs.getFloat("km", 0.0f);
 
   Serial.printf("[yakit] kayit: %.3f L, %.1f km, %.0f dk\n", fuelUsedL, tripKm, runHours * 60.0f);
+
+  fuelKal.katsayi     = fuelPrefs.getFloat("cal", 1.0f);
+  fuelKal.pompaL      = fuelPrefs.getFloat("calP", 0.0f);
+  fuelKal.hamL        = fuelPrefs.getFloat("calR", 0.0f);
+  fuelKal.dolum       = fuelPrefs.getUChar("calN", 0);
+  fuelKal.referans    = fuelPrefs.getUChar("ref", 0) == 1;
+  fuelKal.sonDepoL100 = fuelPrefs.getFloat("son100", NAN);
+  fuelKal.ekL         = fuelPrefs.getFloat("ek", 0.0f);
+  if (!(fuelKal.katsayi > 0.1f && fuelKal.katsayi < 10.0f) || !(fuelKal.ekL >= 0.0f)) fuelKal = YakitKal();   // bozuk kayit
+  Serial.printf("[yakit] katsayi %.3f (%u tam dolum), depo olcumu %s\n", fuelKal.katsayi, fuelKal.dolum,
+                fuelKal.referans ? "gecerli" : "yok");
+}
+
+
+static void fuelKalSave() {
+
+  if (!fuelPrefsOk) return;
+
+  fuelPrefs.putFloat("cal", fuelKal.katsayi);
+  fuelPrefs.putFloat("calP", fuelKal.pompaL);
+  fuelPrefs.putFloat("calR", fuelKal.hamL);
+  fuelPrefs.putUChar("calN", fuelKal.dolum);
+  fuelPrefs.putUChar("ref", fuelKal.referans ? 1 : 0);
+  fuelPrefs.putFloat("son100", fuelKal.sonDepoL100);
+  fuelPrefs.putFloat("ek", fuelKal.ekL);
 }
 
 
@@ -457,7 +488,7 @@ float getFuelRateLph() {
   // adet x cc/dk x ms x (rpm/2 x puskurtme) enjeksiyon/dk / 60000 ms/dk
   // = cc/dk; x 60 / 1000 = L/saat
   return INJ_COUNT * INJ_CC_PER_MIN * pw * rpm * INJ_PER_CYCLE
-         / 2000000.0f * FUEL_CAL;
+         / 2000000.0f * fuelKal.katsayi;
 }
 
 
@@ -510,8 +541,68 @@ void resetFuelTrip() {
   tripKm    = 0.0f;
 
   fuelSave();
+  fuelKal.referans = false;           // depo dolmadan sifirlandi: bu depo kalibrasyona sayilmaz
+  fuelKal.ekL      = 0.0f;
+  fuelKalSave();
 
-  Serial.println("[yakit] sayac sifirlandi");
+  Serial.println("[yakit] sayac sifirlandi (elle)");
+}
+
+
+void    fuelBegin()      { fuelLoad(); }
+float   fuelCal()        { return fuelKal.katsayi; }
+bool    fuelCalibrated() { return fuelKal.dolum > 0; }
+uint8_t fuelCalCount()   { return fuelKal.dolum; }
+bool    fuelTankRef()    { return fuelKal.referans; }
+
+
+uint8_t fuelFillUp(float pumpL) {
+
+  float ek = fuelKal.ekL;              // bu depodaki kismi dolumlar (yakitDolum sifirlar)
+  YakitDolumSonuc r = yakitDolum(fuelKal, fuelUsedL, pumpL, tripKm);
+  static const char *const AD[] = { "olcum basladi", "katsayi guncellendi", "olcum az, yeniden basladi", "TUTARSIZ, kaydedilmedi" };
+  Serial.printf("[yakit] tam dolum: pompa %.2f L + kismi %.2f L, olculen %.2f L, %.1f km -> %s; katsayi %.3f (%u dolum)\n", pumpL,
+                ek, fuelUsedL, tripKm, AD[r], fuelKal.katsayi, fuelKal.dolum);
+  if (r == DOLUM_TUTARSIZ) return r;
+
+  fuelUsedL = 0.0f;
+  runHours  = 0.0f;
+  tripKm    = 0.0f;
+  fuelSave();
+  fuelKalSave();
+  return r;
+}
+
+
+bool fuelPartial(float pumpL) {
+
+  bool ok = yakitKismi(fuelKal, pumpL);
+  Serial.printf("[yakit] kismi dolum: %.2f L -> %s; bu depoda kismi toplam %.2f L\n", pumpL,
+                ok ? "eklendi" : "sayilmadi (depo olcumu yok)", fuelKal.ekL);
+  if (ok) fuelKalSave();
+  return ok;
+}
+
+
+void fuelCalReset() {
+
+  fuelKal = YakitKal();               // referans da bozulur: bu depo eski katsayiyla olculdu
+  fuelKalSave();
+  Serial.println("[yakit] kalibrasyon sifirlandi");
+}
+
+
+float fuelRangeKm(float tankL) {
+  return yakitMenzilKm(fuelKal, tankL, fuelUsedL, tripKm, getFuelAvgL100());
+}
+
+
+void fuelDebugSet(float usedL, float km) {
+
+  fuelUsedL = usedL;
+  tripKm    = km;
+  fuelSave();
+  Serial.printf("[yakit] deneme: %.2f L, %.1f km\n", fuelUsedL, tripKm);
 }
 
 

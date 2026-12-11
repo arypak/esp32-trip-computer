@@ -20,6 +20,9 @@ o araba var.
 
 - **Altı sayfa:** MOTOR (devir, boost/vakum, su ve emme havası sıcaklığı), HARİTA (avans, VE, enjektör), YAKIT (anlık ve
   ortalama tüketim), YOLCULUK (pusula, rakım, eve uzaklık, gün doğumu/batımı, hava durumu), PERFORMANS, DURUM (ECU teşhisi).
+- **Yakıt kalibrasyonu:** tüketim enjektör süresinden hesaplanır. Yakıt alınca pompadaki litre ekrandan girilir, cihaz kendi
+  tahminini düzeltir; kısmi dolumlar da sayılır. YAKIT sayfası depodaki yakıtla kalan menzili ve bu deponun şimdiye kadarki
+  tutarını gösterir.
 - **Alarmlar:** sınıra yaklaşınca sarı, aşınca kırmızı yanıp söner. Ses ekranın kendi buzzer'ından gelir, isteğe bağlı
   kırmızı uyarı LED'i de yanar. Devir sınırında vites ışığı. Sınırlar ekrandan ayarlanır.
 - **Performans ölçer (GPS, 10 Hz):** 0-100 ve 100-200 km/h, 201 m ve 402 m, fren mesafesi, tur zamanlayıcı, G-metre.
