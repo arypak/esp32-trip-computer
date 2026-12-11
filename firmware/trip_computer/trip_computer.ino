@@ -46,8 +46,8 @@
 //
 // Dokunma:
 //   ust bar sag ucu (cark) ya da ust bara uzun basis: AYARLAR (ayarlar.ino)
-//   ust bar kisa: yanip sonen alarmi sustur, yoksa ekran isigi (100/60/30/10)
-//   sol / sag: onceki / sonraki sayfa; sekme: o sayfa
+//   ust bar kisa: yanip sonen alarmi sustur (ekran isigi AYARLAR > EKRAN'da)
+//   sekme: o sayfa (sola / saga dokunup sayfa degistirme ve ust bardan isik 1.4.1'de kalkti: gereksizdi)
 //   orta uzun: YAKIT'ta YAKIT ALIMI (yakit kalibrasyonu, yakit_dolum.ino), ECU yokken demo ac/kapa
 //   kart uzun (MOTOR, HARITA): o kartin MAX degeri sifirlanir
 //   YOLCULUK: yolculuk kartina uzun = sifirla, rakim kartina uzun = evi kaydet
@@ -233,10 +233,13 @@ static void yaz32D(uint16_t vp, uint32_t v) {
   yazBlokD(vp, w, 2);
 }
 
+static unsigned long sayfaYapMs = 0;      // son sayfa komutu (sayfa bekcisi bundan once sorulan cevabi saymaz)
+
 static void sayfaYap(uint8_t p) {
   uint16_t w[2] = {0x5A01, p};
   dwYaz(0x0084, w, 2);
   onbellekSifirla();   // SP'ler sayfa acilinca dosyadan yeniden yuklenir
+  sayfaYapMs = millis();
 }
 
 // Gelen cerceveler: "OK" cevaplari atlanir, 0x0016 dokunma durumu islenir
@@ -927,15 +930,6 @@ void backlightSet(uint8_t s, bool kaydet) {
   if (kaydet) uiPrefs.putUChar("bl10", blSeviye);
 }
 
-// Ust bara kisa dokunus: %100 -> 60 -> 30 -> 10 -> 100 (gece isigi yaniyorsa o degisir)
-void backlightNext() {
-  uint8_t &s = geceAktif ? geceSeviye : blSeviye;
-  s = s > 5 ? 5 : s > 2 ? 2 : s > 0 ? 0 : 9;
-  backlightApply();
-  uiPrefs.putUChar(geceAktif ? "gece_bl" : "bl10", s);
-  Serial.printf("[isik] %s %%%u\n", geceAktif ? "gece" : "gunduz", (s + 1) * 10);
-}
-
 // ============================================================
 // DOKUNMA: ekranin 0x0016 durumu 40 ms'de bir okunur
 // (1 ilk temas, 3 basili, 2 birakildi; x,y ekran pikseli)
@@ -1014,7 +1008,7 @@ void handleTouch(unsigned long now) {
       settingsOpen();                   // cark: gosterge sayfalarinda ve durum ekraninda
     }
     else if (touchY < TOP_TOUCH_H) {
-      if (!(uiState == UI_DASH && alarmAcknowledge())) backlightNext();
+      if (uiState == UI_DASH) alarmAcknowledge();   // yanip sonen alarmi sustur; isik AYARLAR > EKRAN'da
     }
     else if (uiState == UI_DASH && page == P_PERFORMANS && perfDokunma(touchX, touchY)) {
       // DRAG/TUR, ROLLOUT, CIZGI KOY
@@ -1022,10 +1016,8 @@ void handleTouch(unsigned long now) {
     else if (uiState == UI_DASH && page == P_DURUM && durumDokunma(touchX, touchY)) {
       // ECU/SISTEM, LED DENE, SES DENE
     }
-    else if (uiState == UI_DASH) {
-      if (touchY >= TAB_Y)        changePage(constrain(touchX * PAGE_COUNT / 800, 0, PAGE_COUNT - 1));
-      else if (touchX < MID_X0)   changePage((page + PAGE_COUNT - 1) % PAGE_COUNT);
-      else if (touchX > MID_X1)   changePage((page + 1) % PAGE_COUNT);
+    else if (uiState == UI_DASH && touchY >= TAB_Y) {
+      changePage(constrain(touchX * PAGE_COUNT / 800, 0, PAGE_COUNT - 1));   // alt sekmeler
     }
   }
 }
@@ -1097,6 +1089,10 @@ static void seriKomut() {
       if (strcmp(satir, "gunc") == 0) guncellemeModu(true);
       else if (strcmp(satir, "surum") == 0) Serial.printf("[surum] %d.%d.%d\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA);
       else if (strcmp(satir, "demo") == 0) toggleDemo();
+      else if (strncmp(satir, "sayfa ", 6) == 0) {                                  // sekmeye dokunmak gibi (demo ya da ECU)
+        int p = atoi(satir + 6);
+        if (uiState == UI_DASH && p >= 0 && p < PAGE_COUNT) changePage((uint8_t)p);
+      }
       else if (strcmp(satir, "sustur") == 0) alarmAcknowledge();     // ust bara kisa dokunusla ayni
       else if (strcmp(satir, "kayit") == 0) kayitDurumYaz();
       else if (strcmp(satir, "alarmdene") == 0) alarmDeneBaslat();
@@ -1195,10 +1191,13 @@ void loop() {
   else if (uiState != UI_DASH && uiState != UI_SETTINGS) durumYaz();   // degisen yoksa komut gitmez
 
   // Ekran tek basina yeniden baslarsa (gevsek kablo, voltaj dususu) dogru sayfaya don
+  // Cevap 2 sn once sorulana ait: arada sayfa degistiyse eskidir, sayilmaz (1.4.1'e kadar her sayfa degisiminden
+  // sonra yanlis "duzeltme" sayfayi yeniden gonderiyor, degerleri bastan yaziyor, gostergeyi sicratiyordu)
   if (now - sonSayfaSorMs >= 2000) {
-    sonSayfaSorMs = now;
     int16_t bekl = (uiState == UI_DASH) ? sayfaResmi(page) : (uiState == UI_SETTINGS) ? settingsPage() : PAGE_STATUS;
-    if (ekranSayfasi >= 0 && ekranSayfasi != bekl) {
+    bool eski = (long)(sayfaYapMs - sonSayfaSorMs) >= 0;
+    sonSayfaSorMs = now;
+    if (!eski && ekranSayfasi >= 0 && ekranSayfasi != bekl) {
       Serial.printf("[ekran] sayfa %d bekleniyordu, %d gorunuyor: duzeltiliyor\n", bekl, ekranSayfasi);
       sayfaYap(bekl);
       if (uiState == UI_DASH) { smoothReset(); lastDisplayMs = 0; }
