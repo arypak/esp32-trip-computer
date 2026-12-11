@@ -126,10 +126,9 @@ void dolumDokun(int16_t x, int16_t y, unsigned long basiliMs) {
     }
     return;
   }
-  int16_t cx = x - DOLUM_TUS_X0, cy = y - DOLUM_TUS_Y0;
-  const int16_t adx = DOLUM_TUS_W + DOLUM_TUS_ARA, ady = DOLUM_TUS_H + DOLUM_TUS_ARA;
-  if (cx >= 0 && cy >= 0 && cx / adx < 3 && cy / ady < 4 && cx % adx < DOLUM_TUS_W && cy % ady < DOLUM_TUS_H) {
-    if (!dolumKapanMs) dolumTus((uint8_t)((cy / ady) * 3 + cx / adx));
+  int8_t k = tusTakimiAt(x, y);
+  if (k >= 0) {
+    if (!dolumKapanMs) dolumTus((uint8_t)k);
     return;
   }
   if (y >= DOLUM_BTN_Y0 && y < DOLUM_BTN_Y0 + DOLUM_BTN_H && !dolumKapanMs) {

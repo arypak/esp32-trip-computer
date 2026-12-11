@@ -125,7 +125,8 @@ for ri in (0, 1, 2, 5):      # BUZ, KLASIK, KOR, NEON
         s = chrome(vg)
         s.update({VP['sis_yazilim']: 1, VP['sis_reset']: 0, VP['sis_ecu']: 3, VP['sis_gps']: 3, VP['sis_uydu']: 11, VP['sis_wifi']: 0,
              VP['sis_hafiza']: 1, VP['sis_hafiza_mb']: 99, VP['sis_dis']: 1, VP['sis_dis_c']: 127, VP['sis_giris0']: 329,
-             VP['sis_giris1']: 41, VP['sis_giris2']: 330, VP['sis_giris3']: 52})
+             VP['sis_giris1']: 41, VP['sis_giris2']: 330, VP['sis_giris3']: 52,
+             VP['sis_bakim']: 1, VP['sis_bakim_deger']: 4580, VP['sis_bakim_birim']: 0})
         out.append(('durum_sistem', render(17, s)))
         d = {VP['dolum_secim0']: 1, VP['dolum_litre']: 4327, VP['dolum_birim']: 0, VP['dolum_tutar']: 215440, VP['dolum_durum']: 2,
              VP['dolum_katsayi']: 1075, VP['dolum_adet']: 2, VP['dolum_depo']: 60, VP['dolum_depo_birim']: 0}
@@ -163,7 +164,16 @@ for kk, c in enumerate(oz):
 v.update({VP['ozel_on_yay']: oz[0], VP['ozel_on_cubuk']: oz[1], VP['ozel_on_vurgu']: oz[2]})
 out.append(('ayar_ozel', render(6, v, xover=xo)))
 out.append(('ayar_ekran', render(7, {VP['ayar_parlaklik']: 7, VP['ayar_parlaklik_yuzde']: 70, VP['ayar_birim']: 1})))
-out.append(('ayar_gosterge', render(8, {VP['ayar_rpm_max']: 1, VP['ayar_kirmizi']: 6500, VP['ayar_isik']: 4500}, centered=(VP['ayar_kirmizi'],))))
+out.append(('ayar_gosterge', render(8, {VP['ayar_rpm_max']: 1, VP['ayar_kirmizi']: 6500, VP['ayar_isik']: 4500, VP['ayar_demo']: 1},
+                                     centered=(VP['ayar_kirmizi'],))))
+out.append(('ayar_bakim', render(19, {VP['bak_odo']: 187432, VP['bak_sonraki']: 195000, VP['bak_birim0']: 0, VP['bak_ay_adi']: 2,
+                                      VP['bak_ay_yil']: 2027, VP['bak_ara_km']: 10000, VP['bak_ara_ay']: 12, VP['bak_durum']: 1,
+                                      VP['bak_kalan']: 7568, VP['bak_kalan_birim']: 0})))
+out.append(('ayar_bakim_bos', render(19, {VP['bak_odo']: 0, VP['bak_birim0']: 0, VP['bak_sonraki_tire']: 1, VP['bak_ay_tire']: 1,
+                                          VP['bak_ara_km_kapali']: 1, VP['bak_ara_ay_kapali']: 1, VP['bak_durum']: 0,
+                                          VP['bak_kalan_birim']: 7, VP['bak_kalan_tire']: 1})))
+out.append(('sayi', render(20, {VP['sayi_baslik']: 0, VP['sayi_deger']: 187432, VP['sayi_birim']: 0, VP['sayi_simdi']: 186950})))
+out.append(('bakim_uyari', render(21, {VP['uyari_durum']: 1, VP['uyari_deger']: 320, VP['uyari_birim']: 1})))
 for ad, us, satirlar in (('ayar_alarmlar', 0, [(1, 6500, None), (1, 105, None), (1, 60, None), (0, 119, -45), (1, 85, None), (1, 150, 128), (0, 120, None)]),
                          ('ayar_alarmlar_us', 1, [(1, 6500, None), (1, 221, None), (1, 140, None), (0, 175, -65), (1, 85, None), (1, 150, 128), (0, 75, None)])):
     v = {}

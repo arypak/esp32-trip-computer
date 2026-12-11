@@ -25,7 +25,11 @@ Sierra, and the boot animation shows that car.
   from the pump and the device corrects its own estimate; partial fill-ups count too. The YAKIT page shows the range left
   in the tank and what this tank's fuel has cost so far.
 - **Alarms:** values turn yellow near a limit and flash red beyond it, with the display's own buzzer and an optional red
-  warning LED. Shift light at the rev limit. All limits are set on the screen.
+  warning LED. A red alarm lasts until the value is back in range; there is no snooze. Shift light at the rev limit. All
+  limits are set on the screen.
+- **Service reminder:** enter the car's odometer once and GPS keeps counting; set the next service by kilometres and month.
+  It takes no space on the gauges: a few seconds' notice at power-up when the service is near or due, and a line on the
+  DURUM > SİSTEM page.
 - **GPS performance meter (10 Hz):** 0-100 and 100-200 km/h, 201 m (1/8 mile) and 402 m (1/4 mile), braking distance,
   lap timer, G-meter.
 - **Data logging:** one row per ECU frame (10 Hz), about 7 hours on the board's flash; the oldest drives are deleted when
@@ -78,7 +82,7 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=ap
   `display/uretici/ota_yukle.sh build/pcb trip.local --onay`. The script waits until the new version has confirmed itself.
 - Bench test without an ECU (ESP32-S3 Super Mini, display on GPIO4/5): FQBN
   `esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs`, plus
-  `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. A long press in the middle of the screen starts the demo.
+  `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. The demo is switched on under AYARLAR > GÖSTERGE.
 - With the Arduino IDE, copy `firmware/libraries/SparkEcu` into the IDE's `libraries` folder.
 
 ### Display files

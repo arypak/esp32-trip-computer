@@ -42,13 +42,13 @@
 //   Uyari LED'i         EXT pin 3 (GPIO2) -> 150 ohm -> LED -> EXT pin 2 (GND), istege bagli
 //   Dis sensor BME280   OLED soketi (SDA 8, SCL 9), istege bagli; pin sirasi modulden farkli, kabloyla
 // Masa denemesi: ESP32-S3 Super Mini, ekran GPIO4/5, GPS GPIO6/7 (istege bagli), ECU yok
-//   (derlerken -DSUPER_MINI; ECU USB'si yok, demo icin ortaya basili tut).
+//   (derlerken -DSUPER_MINI; ECU USB'si yok, demo AYARLAR > GOSTERGE'den).
 //
 // Dokunma:
-//   ust bar sag ucu (cark) ya da ust bara uzun basis: AYARLAR (ayarlar.ino)
-//   ust bar kisa: yanip sonen alarmi sustur (ekran isigi AYARLAR > EKRAN'da)
-//   sekme: o sayfa (sola / saga dokunup sayfa degistirme ve ust bardan isik 1.4.1'de kalkti: gereksizdi)
-//   orta uzun: YAKIT'ta YAKIT ALIMI (yakit kalibrasyonu, yakit_dolum.ino), ECU yokken demo ac/kapa
+//   ust bar sag ucu (cark): AYARLAR (ayarlar.ino); ust barin geri kalani dokunmaya kapali
+//   sekme: o sayfa (sola / saga dokunup sayfa degistirme, ust bardan isik 1.4.1'de; ust bara uzun basis
+//   ve alarm susturma 1.5.0'da kalkti: alarm deger normale donene kadar surer)
+//   orta uzun: YAKIT'ta YAKIT ALIMI (yakit kalibrasyonu, yakit_dolum.ino). Demo AYARLAR > GOSTERGE'de.
 //   kart uzun (MOTOR, HARITA): o kartin MAX degeri sifirlanir
 //   YOLCULUK: yolculuk kartina uzun = sifirla, rakim kartina uzun = evi kaydet
 //   PERFORMANS: DRAG/TUR secimi, ROLLOUT, CIZGI KOY; G-metreye uzun = en yuksekleri sil,
@@ -976,12 +976,8 @@ void handleTouch(unsigned long now) {
         touchX = tpX; touchY = tpY;
       }
     }
-    else if (!touchLongDone && now - touchDownMs >= LONGPRESS_MS) {
-      if (touchY < TOP_TOUCH_H) {
-        touchLongDone = true;
-        settingsOpen();
-      }
-      else if (uiState == UI_DASH && page <= 1 && kartAt(touchX, touchY) >= 0) {
+    else if (!touchLongDone && now - touchDownMs >= LONGPRESS_MS && touchY >= TOP_TOUCH_H) {
+      if (uiState == UI_DASH && page <= 1 && kartAt(touchX, touchY) >= 0) {
         touchLongDone = true;
         pikSifirla(page * 3 + kartAt(touchX, touchY));   // karta uzun basis: MAX sifirlanir
       }
@@ -991,11 +987,9 @@ void handleTouch(unsigned long now) {
       else if (uiState == UI_DASH && page == P_PERFORMANS && perfUzunBasis(touchX, touchY)) {
         touchLongDone = true;
       }
-      else if (touchY < TAB_Y && touchX >= MID_X0 && touchX <= MID_X1) {
+      else if (uiState == UI_DASH && page == 2 && touchY < TAB_Y && touchX >= MID_X0 && touchX <= MID_X1) {
         touchLongDone = true;
-        // YAKIT sayfasinda uzun basis: YAKIT ALIMI (pompadaki litre, kalibrasyon; yakit_dolum.ino)
-        if (uiState == UI_DASH && page == 2) dolumAc();
-        else                                 toggleDemo();
+        dolumAc();                      // YAKIT ALIMI (pompadaki litre, kalibrasyon; yakit_dolum.ino)
       }
     }
   }
@@ -1008,7 +1002,7 @@ void handleTouch(unsigned long now) {
       settingsOpen();                   // cark: gosterge sayfalarinda ve durum ekraninda
     }
     else if (touchY < TOP_TOUCH_H) {
-      if (uiState == UI_DASH) alarmAcknowledge();   // yanip sonen alarmi sustur; isik AYARLAR > EKRAN'da
+      // ust barin geri kalani bos: isik AYARLAR > EKRAN'da, alarm deger normale donene kadar surer
     }
     else if (uiState == UI_DASH && page == P_PERFORMANS && perfDokunma(touchX, touchY)) {
       // DRAG/TUR, ROLLOUT, CIZGI KOY
@@ -1093,7 +1087,11 @@ static void seriKomut() {
         int p = atoi(satir + 6);
         if (uiState == UI_DASH && p >= 0 && p < PAGE_COUNT) changePage((uint8_t)p);
       }
-      else if (strcmp(satir, "sustur") == 0) alarmAcknowledge();     // ust bara kisa dokunusla ayni
+      else if (strcmp(satir, "bakim") == 0) bakimYazdir();
+      else if (strncmp(satir, "odo ", 4) == 0) bakimOdoAyarla(atof(satir + 4));     // aracin km'si (masada)
+      else if (strcmp(satir, "bakimuyari") == 0) bakimUyariBaslat(true);            // acilis uyarisini simdi goster
+      else if (strcmp(satir, "bakimyapildi") == 0) bakimYapildi();                   // BAKIM YAPILDI dugmesi gibi
+      else if (strcmp(satir, "yeniden") == 0) { Serial.println("[seri] yeniden baslatiliyor"); delay(100); ESP.restart(); }
       else if (strcmp(satir, "kayit") == 0) kayitDurumYaz();
       else if (strcmp(satir, "alarmdene") == 0) alarmDeneBaslat();
       else if (strcmp(satir, "yakitdene") == 0) fuelDebugSet(40.0f, 500.0f);     // bu depo: 40 L, 500 km
@@ -1128,6 +1126,7 @@ void setup() {
   baglantiBaslat();   // WiFi kapali baslar; BME280 aranir
   kayitBaslat();      // surus kaydi: dosya sistemi ayri gorevde baglanir
   fuelBegin();        // yakit sayaclari ve kalibrasyon (ECU'suz kartta da; ecuBegin yeniden yuklemez)
+  bakimBaslat();      // arac km'si ve sonraki bakim (bakim.ino)
   korumaBaslat();     // WiFi'den gelen yeni surum mu, onceki geri mi alindi (koruma.ino)
   gpsOrnekBagla(gpsOrnekGeldi);
 
@@ -1136,6 +1135,7 @@ void setup() {
   gpsBegin(GPS_RX, GPS_TX);   // UART1; NAV-PVT gelmezse gpsPoll ayari tekrarlar
 
   showBootScreen();
+  bakimUyariBaslat(false);   // bakim yaklastiysa ya da geldiyse 6 sn uyari (bakim.ino)
   bekciAc();          // bundan sonra loop 5 sn'den uzun takilirsa cip yeniden baslar
 
 #ifndef ECU_YOK
@@ -1184,6 +1184,7 @@ void loop() {
   if (ekranGuncellemede()) { delay(1); return; }
   yolKaydet(now);
   kayitGuncelle(now);
+  bakimGuncelle(now);
   handleTouch(now);
 
   UiState wanted = wantedUiState();

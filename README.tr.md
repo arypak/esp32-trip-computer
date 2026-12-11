@@ -24,7 +24,11 @@ o araba var.
   tahminini düzeltir; kısmi dolumlar da sayılır. YAKIT sayfası depodaki yakıtla kalan menzili ve bu deponun şimdiye kadarki
   tutarını gösterir.
 - **Alarmlar:** sınıra yaklaşınca sarı, aşınca kırmızı yanıp söner. Ses ekranın kendi buzzer'ından gelir, isteğe bağlı
-  kırmızı uyarı LED'i de yanar. Devir sınırında vites ışığı. Sınırlar ekrandan ayarlanır.
+  kırmızı uyarı LED'i de yanar. Kırmızı alarm değer normale dönene kadar sürer, susturulmaz. Devir sınırında vites ışığı.
+  Sınırlar ekrandan ayarlanır.
+- **Bakım hatırlatıcı:** aracın kilometresi bir kez girilir, GPS saymaya devam eder; sonraki bakım km'si ve ayı ayarlanır.
+  Göstergelerde yer kaplamaz: bakım yaklaşınca ya da gelince açılışta birkaç saniyelik uyarı çıkar, DURUM > SİSTEM'de
+  bir satırda durur.
 - **Performans ölçer (GPS, 10 Hz):** 0-100 ve 100-200 km/h, 201 m ve 402 m, fren mesafesi, tur zamanlayıcı, G-metre.
 - **Sürüş kaydı:** her ECU paketinde bir satır (10 Hz), kartta yaklaşık 7 saat. Hafıza dolunca en eski kayıt silinir.
   Excel ve MegaLogViewer biçiminde tarayıcıdan indirilir.
@@ -75,7 +79,7 @@ arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=ap
   ekranda AYARLAR > BAĞLANTI > KABLOSUZ GÜNCELLEME açılır, `display/uretici/ota_yukle.sh build/pcb trip.local --onay` çalıştırılır; betik yeni sürümün kendini onaylamasını bekler.
 - Masada ECU'suz deneme (ESP32-S3 Super Mini, ekran GPIO4/5'te): FQBN
   `esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs`, ek olarak
-  `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. Demo, ekranın ortasına uzun basınca açılır.
+  `--build-property "compiler.cpp.extra_flags=-DSUPER_MINI"`. Demo AYARLAR > GÖSTERGE'den açılır.
 - Arduino IDE kullanacaksan `firmware/libraries/SparkEcu` klasörünü IDE'nin `libraries` klasörüne kopyala.
 
 ### Ekran dosyaları

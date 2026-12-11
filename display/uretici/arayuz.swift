@@ -1138,7 +1138,7 @@ do {
   varIcon(p, "demo_ipucu", 0x5066, x: 536, y: 448, vmin: 1, vmax: 1, iconMin: hint0, iconMax: hint0)
 }
 
-// ===== AYARLAR: 5 GORUNUM, 6 OZEL RENK, 7 EKRAN, 8 GOSTERGE, 9 ALARMLAR, 10 ALARM DUZENLE, 11 GPS =====
+// ===== AYARLAR: 5 GORUNUM, 6 OZEL RENK, 7 EKRAN, 8 GOSTERGE, 9 ALARMLAR, 10 ALARM DUZENLE, 11 GPS (15 BAGLANTI, 16 KAYIT, 19 BAKIM) =====
 // Solda bolum listesi, sagda icerik. Dokunmayi ESP32 okur (0x0016); dugmeler arka planda cizili.
 let gSun: Glyph = { c, x, y, h in
   stroke(c, circ(x + 12, y + 12, 5), h, 1.7)
@@ -1148,9 +1148,20 @@ let gSun: Glyph = { c, x, y, h in
   }
 }
 let gRec: Glyph = { c, x, y, h in stroke(c, circ(x + 12, y + 12, 10), h, 1.6); fill(c, circ(x + 12, y + 12, 4.5), h) }
+// Anahtar (bakim): agzi sag ustte acik bas, sol alta inen sap
+let gWrench: Glyph = { c, x, y, h in
+  let cx = x + 15.5, cy = y + 8.5, r: F = 5.2
+  var pts: [(F, F)] = []
+  for k in 0...26 {                                   // 5..265 derece (y asagi): bosluk sag ustte (315)
+    let a = (5.0 + F(k) * 10.0) * .pi / 180
+    pts.append((cx + r * cos(a), cy + r * sin(a)))
+  }
+  stroke(c, lineP(pts), h, 2.8)
+  stroke(c, lineP([(cx - r * 0.72, cy + r * 0.72), (x + 4.2, y + 19.8)]), h, 3.6)
+}
 let SET_SECTIONS: [(String, Glyph)] = [("GÖRÜNÜM", gPalette), ("EKRAN", gSun), ("GÖSTERGE", gGauge), ("ALARMLAR", gBell), ("GPS", gPin),
-                                       ("BAĞLANTI", gWifi), ("KAYIT", gRec)]
-let SB_X: F = 16, SB_W: F = 184, SB_Y0: F = 68, SB_H: F = 48, SB_STEP: F = 56
+                                       ("BAĞLANTI", gWifi), ("KAYIT", gRec), ("BAKIM", gWrench)]
+let SB_X: F = 16, SB_W: F = 184, SB_Y0: F = 66, SB_H: F = 44, SB_STEP: F = 49   // 8 bolum; telif satiri (466) altta kalir
 let SX0: F = 228, SX1: F = 780
 defines["AYAR_SB_Y0"] = Int(SB_Y0); defines["AYAR_SB_ADIM"] = Int(SB_STEP); defines["AYAR_SB_N"] = SET_SECTIONS.count
 
@@ -1164,7 +1175,7 @@ func settingsStatic(_ active: Int, title: String = "AYARLAR") {
       fill(C, rr(SB_X, y, SB_W, SB_H, 12), 0x161A1F)
       fill(C, rr(SB_X, y + 12, 3, SB_H - 24, 1.5), hBRAND)
     }
-    g(C, SB_X + 16, y + 12, act ? hTEXT : hTABOFF)
+    g(C, SB_X + 16, y + (SB_H - 24) / 2, act ? hTEXT : hTABOFF)
     ctext(name, SB_X + 52, y + SB_H / 2, sf(13.5, act ? "Bold" : "Semibold"), act ? hTEXT : hTXT2, kern: 1.4)
   }
   ctext("© 2026 Arda · GPL-3.0", SB_X + 16, 466, sf(11), hTXT3, kern: 0.6)   // telif ve lisans (README, LICENSE)
@@ -1189,12 +1200,17 @@ func checkBadge(_ x: F, _ y: F, _ c: UInt32) {
 let hPALET_BEYAZ = PALET[P_BEYAZ].hi
 
 // Anahtar (acik/kapali), kart zemininde
-let switch0 = addIcon(imageH(64, 32, hCARD) { fill(C, rr(4, 3, 56, 26, 13), 0x2A3038); fill(C, circ(17, 16, 10), 0x8B929B) })
-_ = addIcon(imageH(64, 32, hCARD) {
-  fill(C, rr(4, 3, 56, 26, 13), mixc(hCARD, hOK, 0.75))
-  glow(sigma: 3, alpha: 0.6) { g in fill(g, rr(4, 3, 56, 26, 13), hOK) }
-  fill(C, circ(47, 16, 10), 0xFFFFFF)
-})
+func anahtarCiz(_ acik: Bool) {
+  if acik {
+    fill(C, rr(4, 3, 56, 26, 13), mixc(hCARD, hOK, 0.75))
+    glow(sigma: 3, alpha: 0.6) { g in fill(g, rr(4, 3, 56, 26, 13), hOK) }
+    fill(C, circ(47, 16, 10), 0xFFFFFF)
+  } else {
+    fill(C, rr(4, 3, 56, 26, 13), 0x2A3038); fill(C, circ(17, 16, 10), 0x8B929B)
+  }
+}
+let switch0 = addIcon(imageH(64, 32, hCARD) { anahtarCiz(false) })
+_ = addIcon(imageH(64, 32, hCARD) { anahtarCiz(true) })
 
 // --- tema onizlemesi: MOTOR sayfasinin kucuk resmi (uretilmis parcalardan, renk 0)
 func motorPreview() -> NSImage {
@@ -1447,6 +1463,11 @@ for sel in 0..<3 {
   })
   if rpmSeg0 < 0 { rpmSeg0 = id }
 }
+// Gosterge demosu (ECU yokken ornek verilerle): kapali, acik, ECU bagli (acilmaz). Ucu de 96 genis, saga yasli.
+let demoAnahtar0 = addIcon(imageH(96, 32, hCARD) { C.saveGState(); C.translateBy(x: 32, y: 0); anahtarCiz(false); C.restoreGState() })
+_ = addIcon(imageH(96, 32, hCARD) { C.saveGState(); C.translateBy(x: 32, y: 0); anahtarCiz(true); C.restoreGState() })
+_ = addIcon(imageH(96, 32, hCARD) { ctext("ECU BAĞLI", 92, 16, sf(12, "Bold"), hTXT3, align: 2, kern: 1) })
+defines["DEMO_SATIR_Y0"] = 414; defines["DEMO_SATIR_H"] = 46
 saveJPEG(imageH(W, H, hBG) {
   settingsStatic(2)
   sectionLabel("DEVİR GÖSTERGESİ ÜST SINIRI", 80)
@@ -1458,12 +1479,16 @@ saveJPEG(imageH(W, H, hBG) {
   ctext("VİTES IŞIĞI BAŞLANGICI", 244, 344, sf(13), hTXT2, kern: 1.4)
   ctext("rpm", 718, 345, sf(13), hTXT2)
   ctext("Vites ışığı kırmızı bölgeden 2000 rpm önce yanmaya başlar.", SX0, 394, sf(12), hTXT3)
+  panel(228, 414, 552, 46)
+  ctext("GÖSTERGE DEMOSU", 244, 437, sf(13), hTXT2, kern: 1.4)
+  ctext("ECU yokken örnek verilerle", 420, 437, sf(12), hTXT3)
 }, "\(OUT)/32/8.png")
 do {
   let p = 8
   varIcon(p, "ayar_rpm_max", 0x50EA, x: 224, y: 92, vmin: 0, vmax: 2, iconMin: rpmSeg0, iconMax: rpmSeg0 + 2)
   artVar(p, "ayar_kirmizi", 0x50EB, x: 504, y: 252 - digH("spd_white") / 2, set: "spd_white", digits: 4, spName: "ayar_kirmizi_p8")
   artVar(p, "ayar_isik", 0x50EC, x: 712, y: 344 - digH("tbl_white") / 2, set: "tbl_white", digits: 4, right: true)
+  varIcon(p, "ayar_demo", 0x5332, x: 672, y: 421, vmin: 0, vmax: 2, iconMin: demoAnahtar0, iconMax: demoAnahtar0 + 2)
 }
 
 // ===== SAYFA 9: ALARMLAR (liste)
@@ -2039,6 +2064,18 @@ do {
   artVar(p, "kayit_bos_saat", 0x52F7, x: 602, y: 218 - th / 2, set: "tbl_white", digits: 3, decimals: 1, right: true)
 }
 
+// ===== BAKIM ortak ikonlari (SISTEM 17, BAKIM 19, uyari 21; bakim.ino) =====
+let bakimDurum0 = stateIcon("AYARLANMADI", hTXT2, w: 168)
+for (s, c) in [("VAKİT VAR", hOK), ("YAKLAŞIYOR", hWARN), ("ZAMANI GELDİ", hDANGER)] { _ = stateIcon(s, c, w: 168) }
+// Ozet birimi (SparkHesap bakimOzet: 0 km kaldi, 1 km gecti, 2 ay kaldi, 3 ay gecti, 4 bu ay; US'de km yerine mi)
+let BAKIM_BIRIM = ["km kaldı", "km geçti", "mi kaldı", "mi geçti", "ay kaldı", "ay geçti", "BU AY"]
+var bakimBirim0 = -1
+for s in BAKIM_BIRIM {
+  let id = addIcon(imageH(80, 32, hCARD) { ctext(s, 0, 16, s == "BU AY" ? sf(12.5, "Bold") : sf(12), hTXT2) })
+  if bakimBirim0 < 0 { bakimBirim0 = id }
+}
+let bakimTire5 = addIcon(imageH(up8(digW("tbl_white", "88888")), digH("tbl_white"), hCARD) {})   // gosterilecek sayi yokken
+
 // ===== SAYFA 17: DURUM > SISTEM (kart ilk calistirilirken ve arizada: neyin calistigi tek bakista) =====
 let sisYazilim0 = stateIcon("ÇALIŞIYOR", hOK, w: 328); _ = stateIcon("YENİ SÜRÜM DENENİYOR", hWARN, w: 328)
 _ = stateIcon("SON GÜNCELLEME GERİ ALINDI", hDANGER, w: 328)
@@ -2054,19 +2091,19 @@ for (s, c) in [("UYDU ARANIYOR", hWARN), ("SADECE SAAT", hWARN), ("KONUM VAR", h
 let sisWifi0 = stateIcon("KAPALI", hTXT2, w: 328); _ = stateIcon("GÜNCELLEME MODU AÇIK", hWARN, w: 328); _ = stateIcon("AĞA BAĞLI", hOK, w: 328)
 let sisHafiza0 = stateIcon("HAZIRLANIYOR", hWARN, w: 192); _ = stateIcon("HAZIR", hOK, w: 192); _ = stateIcon("YOK", hDANGER, w: 192)
 let sisDis0 = stateIcon("YOK", hTXT2, w: 192); _ = stateIcon("BME280", hOK, w: 192); _ = stateIcon("BMP280", hOK, w: 192)
-let SIS_Y0: F = 74, SIS_ADIM: F = 64
-func sisY(_ i: Int) -> F { SIS_Y0 + F(i) * SIS_ADIM }          // satirin ustu; etiket +12, durum +24..+56
+let SIS_Y0: F = 72, SIS_ADIM: F = 55
+func sisY(_ i: Int) -> F { SIS_Y0 + F(i) * SIS_ADIM }          // satirin ustu; etiket +10, durum +20..+52
 defines["SIS_DENE_Y0"] = 344; defines["SIS_DENE_Y1"] = 388
 defines["SIS_LED_X0"] = 420; defines["SIS_LED_X1"] = 590; defines["SIS_SES_X0"] = 600; defines["SIS_SES_X1"] = 764
 saveJPEG(imageH(W, H, hBG) {
   chromeStatic(17, title: "DURUM")
   durumSegment(false)
   panel(24, 64, 364, 340)
-  for (i, s) in ["YAZILIM", "SON AÇILIŞ", "ECU BAĞLANTISI (USB)", "GPS", "WiFi"].enumerated() {
-    if i > 0 { fill(C, rr(36, sisY(i) - 4, 340, 1, 0.5), 0x181C21) }
-    ctext(s, 40, sisY(i) + 12, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  for (i, s) in ["YAZILIM", "SON AÇILIŞ", "ECU BAĞLANTISI (USB)", "GPS", "WiFi", "BAKIM"].enumerated() {
+    if i > 0 { fill(C, rr(36, sisY(i) - 2, 340, 1, 0.5), 0x181C21) }
+    ctext(s, 40, sisY(i) + 10, sf(11.5, "Bold"), hTXT3, kern: 1.2)
   }
-  ctext("uydu", 342, sisY(3) + 40, sf(12), hTXT2)
+  ctext("uydu", 342, sisY(3) + 36, sf(12), hTXT2)
   panel(404, 116, 376, 288)
   ctext("KAYIT HAFIZASI", 420, 136, sf(11.5, "Bold"), hTXT3, kern: 1.2)
   ctext("MB", 744, 164, sf(12), hTXT2)
@@ -2082,19 +2119,29 @@ saveJPEG(imageH(W, H, hBG) {
 do {
   let p = 17
   let th = digH("tbl_white")
-  func sy(_ i: Int) -> Int { Int(sisY(i)) + 24 }
+  func sy(_ i: Int) -> Int { Int(sisY(i)) + 20 }
   varIcon(p, "sis_yazilim", 0x5300, x: 40, y: sy(0), vmin: 0, vmax: 2, iconMin: sisYazilim0, iconMax: sisYazilim0 + 2)
   varIcon(p, "sis_reset", 0x5301, x: 40, y: sy(1), vmin: 0, vmax: 5, iconMin: sisReset0, iconMax: sisReset0 + 5)
   varIcon(p, "sis_ecu", 0x5302, x: 40, y: sy(2), vmin: 0, vmax: 5, iconMin: sisEcu0, iconMax: sisEcu0 + 5)
   varIcon(p, "sis_gps", 0x5303, x: 40, y: sy(3), vmin: 0, vmax: 3, iconMin: sisGps0, iconMax: sisGps0 + 3)
   artVar(p, "sis_uydu", 0x5304, x: 336, y: sy(3) + 16 - th / 2, set: "tbl_white", digits: 2, right: true)
   varIcon(p, "sis_wifi", 0x5305, x: 40, y: sy(4), vmin: 0, vmax: 2, iconMin: sisWifi0, iconMax: sisWifi0 + 2)
+  varIcon(p, "sis_bakim", 0x530E, x: 40, y: sy(5), vmin: 0, vmax: 3, iconMin: bakimDurum0, iconMax: bakimDurum0 + 3)
+  artVar(p, "sis_bakim_deger", 0x530F, x: 296, y: sy(5) + 16 - th / 2, set: "tbl_white", digits: 5, right: true)
+  varIcon(p, "sis_bakim_birim", 0x5310, x: 302, y: sy(5), vmin: 0, vmax: 6, iconMin: bakimBirim0, iconMax: bakimBirim0 + 6)
+  varIcon(p, "sis_bakim_tire", 0x5311, x: 296 - digW("tbl_white", "88888"), y: sy(5) + 16 - th / 2, vmin: 1, vmax: 1,
+          iconMin: bakimTire5, iconMax: bakimTire5)
   varIcon(p, "sis_hafiza", 0x5306, x: 420, y: 148, vmin: 0, vmax: 2, iconMin: sisHafiza0, iconMax: sisHafiza0 + 2)
   artVar(p, "sis_hafiza_mb", 0x5307, x: 738, y: 164 - th / 2, set: "tbl_white", digits: 2, decimals: 1, right: true)
   varIcon(p, "sis_dis", 0x5308, x: 420, y: 210, vmin: 0, vmax: 2, iconMin: sisDis0, iconMax: sisDis0 + 2)
   artVar(p, "sis_dis_c", 0x5309, x: 738, y: 226 - th / 2, set: "tbl_white", digits: 2, decimals: 1, signed: true, right: true)
   for k in 0..<4 { artVar(p, "sis_giris\(k)", 0x530A + k, x: 420 + k * 88, y: 310 - th / 2, set: "tbl_white", digits: 1, decimals: 2) }
   chromeControls(p, tab: 5)
+}
+
+// Tus takimi 3 x 4 (YAKIT ALIMI 18, SAYI GIRISI 20); ESP32 DOLUM_TUS_* ile okur
+func tusTakimi(_ tuslar: [String]) {
+  for (k, s) in tuslar.enumerated() { button(404 + F(k % 3) * 128, 64 + F(k / 3) * 72, 120, 64, s, small: s.count > 1) }
 }
 
 // ===== SAYFA 18: YAKIT ALIMI (tam/kismi dolum, yakit kalibrasyonu; YAKIT'ta ortaya uzun basinca, ayarlar.ino + yakit_dolum.ino) =====
@@ -2132,9 +2179,7 @@ saveJPEG(imageH(W, H, hBG) {
   ctext("DEPO HACMİ", 44, 381, sf(11.5, "Bold"), hTXT3, kern: 1.2)
   button(276, 362, 48, 38, "−", small: true)
   button(332, 362, 48, 38, "+", small: true)
-  for (k, s) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "SİL"].enumerated() {
-    button(404 + F(k % 3) * 128, 64 + F(k / 3) * 72, 120, 64, s, small: s.count > 1)
-  }
+  tusTakimi(["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "SİL"])
   button(404, 356, 120, 48, "İPTAL", small: true)
   button(532, 356, 120, 48, "KISMİ", small: true)
   panel(660, 356, 120, 48)
@@ -2154,6 +2199,126 @@ do {
   artVar(p, "dolum_adet", 0x532A, x: 250, y: 337 - th / 2, set: "tbl_white", digits: 3, right: true)
   artVar(p, "dolum_depo", 0x532B, x: 232, y: 381 - th / 2, set: "tbl_white", digits: 3, right: true)
   varIcon(p, "dolum_depo_birim", 0x532C, x: 236, y: 365, vmin: 0, vmax: 1, iconMin: dolumBirimK0, iconMax: dolumBirimK0 + 1)
+}
+
+// ===== SAYFA 19: AYARLAR > BAKIM (bakim hatirlatici; bakim.ino) =====
+// Satirlar 48 yuksek, 56 aralikla: 0 ARAC KM (dokun: sayi girisi), 1 SONRAKI BAKIM KM (dokun), 2 SONRAKI BAKIM AYI (-/+),
+// 3 KM ARALIGI (-/+), 4 AY ARALIGI (-/+), 5 durum ve ozet; altta BAKIM YAPILDI (basili tut)
+let AY_ADI = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"]
+var ayAdi0 = -1
+for s in AY_ADI {
+  let id = addIcon(imageH(112, 32, hCARD) { ctext(s, 112, 16, sf(15, "Bold"), hTEXT, align: 2, kern: 0.8) })
+  if ayAdi0 < 0 { ayAdi0 = id }
+}
+let bakKm0 = addIcon(imageH(40, 32, hCARD) { ctext("km", 0, 16, sf(13), hTXT2) })
+_ = addIcon(imageH(40, 32, hCARD) { ctext("mi", 0, 16, sf(13), hTXT2) })
+let bakDw6 = digW("tbl_white", "888888"), bakTh = digH("tbl_white")
+let bakTire6 = addIcon(imageH(up8(bakDw6), bakTh, hCARD) { ctext("--", F(bakDw6), F(bakTh) / 2, sf(15, "Semibold"), hTXT3, align: 2) })
+let bakAyTire = addIcon(imageH(184, 32, hCARD) { ctext("--", 92, 16, sf(15, "Semibold"), hTXT3, align: 1) })
+let bakKapali = addIcon(imageH(176, 32, hCARD) { ctext("KAPALI", 88, 16, sf(13, "Bold"), hTXT3, align: 1, kern: 1.4) })
+func bakY(_ i: Int) -> F { 64 + F(i) * 56 }
+defines["BAKIM_SATIR_Y0"] = 64; defines["BAKIM_SATIR_ADIM"] = 56; defines["BAKIM_SATIR_H"] = 48
+defines["BAKIM_EKSI_X0"] = 476; defines["BAKIM_ARTI_X0"] = 732; defines["BAKIM_PM_W"] = 48
+defines["BAKIM_YAPILDI_Y0"] = 400; defines["BAKIM_YAPILDI_H"] = 48
+saveJPEG(imageH(W, H, hBG) {
+  settingsStatic(7)
+  for (i, s) in ["ARAÇ KİLOMETRESİ", "SONRAKİ BAKIM", "SONRAKİ BAKIM AYI", "KM ARALIĞI", "AY ARALIĞI", ""].enumerated() {
+    panel(228, bakY(i), 552, 48)
+    if !s.isEmpty { ctext(s, 244, bakY(i) + 24, sf(13), hTXT2, kern: 1.4) }
+  }
+  for i in 0..<2 { ctext("›", 768, bakY(i) + 23, sf(22), hTXT3, align: 2) }
+  for i in 2..<5 {
+    button(476, bakY(i) + 4, 48, 40, "−", small: true)
+    button(732, bakY(i) + 4, 48, 40, "+", small: true)
+  }
+  ctext("ay", 646, bakY(4) + 24, sf(13), hTXT2)
+  panel(228, 400, 552, 48)
+  stroke(C, rr(228.5, 400.5, 551, 47, 13.5), hOK, 1.5)
+  ctext("BAKIM YAPILDI  ·  BASILI TUT", 504, 424, sf(13, "Bold"), hOK, align: 1, kern: 1.2)
+}, "\(OUT)/32/19.png")
+do {
+  let p = 19
+  func cy(_ i: Int) -> Int { Int(bakY(i)) + 24 }
+  artVar(p, "bak_odo", 0x5340, x: 700, y: cy(0) - bakTh / 2, set: "tbl_white", digits: 6, right: true, vpmode: 6)
+  varIcon(p, "bak_birim0", 0x5344, x: 706, y: cy(0) - 16, vmin: 0, vmax: 1, iconMin: bakKm0, iconMax: bakKm0 + 1)
+  artVar(p, "bak_sonraki", 0x5342, x: 700, y: cy(1) - bakTh / 2, set: "tbl_white", digits: 6, right: true, vpmode: 6)
+  varIcon(p, "bak_birim1", 0x5344, x: 706, y: cy(1) - 16, vmin: 0, vmax: 1, iconMin: bakKm0, iconMax: bakKm0 + 1)
+  varIcon(p, "bak_sonraki_tire", 0x534F, x: 700 - bakDw6, y: cy(1) - bakTh / 2, vmin: 1, vmax: 1, iconMin: bakTire6, iconMax: bakTire6)
+  varIcon(p, "bak_ay_adi", 0x5345, x: 532, y: cy(2) - 16, vmin: 0, vmax: 11, iconMin: ayAdi0, iconMax: ayAdi0 + 11)
+  artVar(p, "bak_ay_yil", 0x5346, x: 652, y: cy(2) - bakTh / 2, set: "tbl_white", digits: 4)
+  varIcon(p, "bak_ay_tire", 0x5350, x: 532, y: cy(2) - 16, vmin: 1, vmax: 1, iconMin: bakAyTire, iconMax: bakAyTire)
+  artVar(p, "bak_ara_km", 0x5347, x: 660, y: cy(3) - bakTh / 2, set: "tbl_white", digits: 5, right: true)
+  varIcon(p, "bak_birim3", 0x5344, x: 666, y: cy(3) - 16, vmin: 0, vmax: 1, iconMin: bakKm0, iconMax: bakKm0 + 1)
+  varIcon(p, "bak_ara_km_kapali", 0x5349, x: 532, y: cy(3) - 16, vmin: 1, vmax: 1, iconMin: bakKapali, iconMax: bakKapali)
+  artVar(p, "bak_ara_ay", 0x5348, x: 640, y: cy(4) - bakTh / 2, set: "tbl_white", digits: 2, right: true)
+  varIcon(p, "bak_ara_ay_kapali", 0x534A, x: 532, y: cy(4) - 16, vmin: 1, vmax: 1, iconMin: bakKapali, iconMax: bakKapali)
+  varIcon(p, "bak_durum", 0x534B, x: 244, y: cy(5) - 16, vmin: 0, vmax: 3, iconMin: bakimDurum0, iconMax: bakimDurum0 + 3)
+  artVar(p, "bak_kalan", 0x534C, x: 640, y: cy(5) - bakTh / 2, set: "tbl_white", digits: 5, right: true)
+  varIcon(p, "bak_kalan_birim", 0x534D, x: 646, y: cy(5) - 16, vmin: 0, vmax: 6, iconMin: bakimBirim0, iconMax: bakimBirim0 + 6)
+  varIcon(p, "bak_kalan_tire", 0x534E, x: 640 - digW("tbl_white", "88888"), y: cy(5) - bakTh / 2, vmin: 1, vmax: 1,
+          iconMin: bakimTire5, iconMax: bakimTire5)
+}
+
+// ===== SAYFA 20: SAYI GIRISI (BAKIM'dan: aracin km'si, sonraki bakim km'si; bakim.ino) =====
+let SAYI_BASLIK = ["ARAÇ KİLOMETRESİ", "SONRAKİ BAKIM"]
+let SAYI_IPUCU = ["Aracın göstergesindeki kilometreyi gir", "Bakım etiketindeki kilometreyi gir"]
+var sayiBaslik0 = -1, sayiIpucu0 = -1
+for s in SAYI_BASLIK {
+  let id = addIcon(imageH(400, 40, hBG) { ctext(s, 0, 20, sfd(22), hTEXT, kern: 1.8) })
+  if sayiBaslik0 < 0 { sayiBaslik0 = id }
+}
+for s in SAYI_IPUCU {
+  let id = addIcon(imageH(352, 32, hBG) { ctext(s, 352, 16, sf(12), hTXT3, align: 2) })
+  if sayiIpucu0 < 0 { sayiIpucu0 = id }
+}
+let sayiBirim0 = addIcon(imageH(48, 32, hCARD) { ctext("km", 0, 16, sf(18), hTXT2) })
+_ = addIcon(imageH(48, 32, hCARD) { ctext("mi", 0, 16, sf(18), hTXT2) })
+defines["SAYI_IPTAL_X1"] = 588; defines["SAYI_KAYDET_X0"] = 596
+saveJPEG(imageH(W, H, hBG) {
+  gBack(C, 22, 16, hTEXT)
+  hairline(C, TOP_SEP)
+  panel(24, 64, 364, 92)
+  ctext("YENİ DEĞER", 44, 84, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  panel(24, 168, 364, 60)
+  ctext("ŞU AN", 44, 198, sf(11.5, "Bold"), hTXT3, kern: 1.2)
+  tusTakimi(["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "SİL"])
+  button(404, 356, 184, 48, "İPTAL", small: true)
+  panel(596, 356, 184, 48)
+  stroke(C, rr(596.5, 356.5, 183, 47, 13.5), hOK, 1.5)
+  ctext("KAYDET", 688, 380, sf(15, "Bold"), hOK, align: 1, kern: 1.4)
+}, "\(OUT)/32/20.png")
+do {
+  let p = 20
+  let ch = digH("card_white")
+  varIcon(p, "sayi_baslik", 0x5356, x: 44, y: 7, vmin: 0, vmax: 1, iconMin: sayiBaslik0, iconMax: sayiBaslik0 + 1)
+  varIcon(p, "sayi_ipucu", 0x5356, x: 436, y: 11, vmin: 0, vmax: 1, iconMin: sayiIpucu0, iconMax: sayiIpucu0 + 1)
+  artVar(p, "sayi_deger", 0x5352, x: 332, y: 122 - ch / 2, set: "card_white", digits: 6, right: true, vpmode: 6)
+  varIcon(p, "sayi_birim", 0x5357, x: 338, y: 106, vmin: 0, vmax: 1, iconMin: sayiBirim0, iconMax: sayiBirim0 + 1)
+  artVar(p, "sayi_simdi", 0x5354, x: 332, y: 198 - bakTh / 2, set: "tbl_white", digits: 6, right: true, vpmode: 6)
+  varIcon(p, "sayi_simdi_birim", 0x5357, x: 338, y: 182, vmin: 0, vmax: 1, iconMin: bakKm0, iconMax: bakKm0 + 1)
+}
+
+// ===== SAYFA 21: BAKIM UYARISI (acilista, bakim yaklasinca ya da gelince birkac saniye; dokununca kapanir) =====
+let uyariBaslik0 = addIcon(imageH(640, 48, hBG) { ctext("BAKIM YAKLAŞIYOR", 320, 24, sfd(30), hWARN, align: 1, kern: 2) })
+_ = addIcon(imageH(640, 48, hBG) { ctext("BAKIM ZAMANI GELDİ", 320, 24, sfd(30), hDANGER, align: 1, kern: 2) })
+var uyariBirim0 = -1
+for s in BAKIM_BIRIM {
+  let id = addIcon(imageH(160, 40, hBG) { ctext(s, 0, 20, s == "BU AY" ? sf(20, "Bold") : sf(20), hTXT2) })
+  if uyariBirim0 < 0 { uyariBirim0 = id }
+}
+let uyariDw = digW("spd_white", "88888"), uyariSh = digH("spd_white")
+let uyariTire = addIcon(imageH(up8(uyariDw), uyariSh, hBG) {})
+saveJPEG(imageH(W, H, hBG) {
+  C.saveGState(); C.translateBy(x: 352, y: 70); C.scaleBy(x: 4, y: 4); gWrench(C, 0, 0, hTXT2); C.restoreGState()
+  ctext("Bakım yapılınca: AYARLAR > BAKIM > BAKIM YAPILDI", 400, 372, sf(14), hTXT2, align: 1)
+  ctext("Kapatmak için dokun", 400, 412, sf(12), hTXT3, align: 1)
+}, "\(OUT)/32/21.png")
+do {
+  let p = 21
+  varIcon(p, "uyari_durum", 0x5358, x: 80, y: 196, vmin: 0, vmax: 1, iconMin: uyariBaslik0, iconMax: uyariBaslik0 + 1)
+  artVar(p, "uyari_deger", 0x5359, x: 420, y: 290 - uyariSh / 2, set: "spd_white", digits: 5, right: true)
+  varIcon(p, "uyari_birim", 0x535A, x: 432, y: 270, vmin: 0, vmax: 6, iconMin: uyariBirim0, iconMax: uyariBirim0 + 6)
+  varIcon(p, "uyari_tire", 0x535B, x: 420 - uyariDw, y: 290 - uyariSh / 2, vmin: 1, vmax: 1, iconMin: uyariTire, iconMax: uyariTire)
 }
 
 // ---------------- kontroller.json ----------------

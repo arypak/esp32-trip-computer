@@ -44,7 +44,7 @@ static const AlarmDef ALARMS[AL_COUNT] = {
 };
 
 struct AlarmCfg { uint8_t on; float low; float high; };
-struct AlarmRun { uint8_t level; uint8_t pending; bool acked; unsigned long pendingSince; float value; };
+struct AlarmRun { uint8_t level; uint8_t pending; unsigned long pendingSince; float value; };
 
 static AlarmCfg alarmCfg[AL_COUNT];
 static AlarmRun alarmRun[AL_COUNT];
@@ -223,8 +223,7 @@ void alarmsUpdate(unsigned long now) {
     unsigned long need = (want > r.level) ? ALARMS[i].debounceMs : 1000;
     if (now - r.pendingSince < need) continue;
 
-    // Kotulesince susturma kalkar, yeniden yanip soner (ve bip, ses_gece.ino)
-    if (want > r.level || want == BOX_NORMAL) r.acked = false;
+    // Kotulesince bip (ses_gece.ino). Elle susturma yok: kirmizi deger normale donene kadar yanip soner ve oter.
     if (want > r.level) sesAlarm(want);
 
     r.level = want;
@@ -235,77 +234,43 @@ void alarmsUpdate(unsigned long now) {
 }
 
 
-// Kirmizi 250 ms, sari 500 ms'de bir yanip soner; hepsi ayni saate
-// bagli, birlikte yanarlar. Susturulmus alarm renkli kalir.
-static uint8_t flashStyle(uint8_t level, bool acked) {
+// Kirmizi 250 ms'de bir yanip soner (hepsi ayni saate bagli, birlikte; uyari LED'i de), sari sabit.
+// 1.5.0'a kadar sari da yanip soner, ust bara dokununca ikisi de susardi: kullanici istemedi, sari surekli
+// yanip sonseydi sinira yakin her surus can sikardi.
+static uint8_t flashStyle(uint8_t level) {
 
-  if (level == BOX_NORMAL || acked) return level;
+  if (level != BOX_ALARM) return level;
 
-  unsigned long period = (level == BOX_ALARM) ? 250 : 500;
-  return ((millis() / period) % 2 == 0) ? level : BOX_NORMAL;
+  return ((millis() / 250) % 2 == 0) ? level : BOX_NORMAL;
 }
 
 
 // Degerin kutusu bu an nasil gorunsun (sayfa fonksiyonlari sorar)
 uint8_t alarmBoxStyle(uint8_t i) {
-  return flashStyle(alarmRun[i].level, alarmRun[i].acked);
+  return flashStyle(alarmRun[i].level);
 }
 
 
-// Alt sekme: o sayfadaki en kotu alarm; hepsi susturulduysa yanip sonmez
+// Alt sekme: o sayfadaki en kotu alarm
 uint8_t alarmPageStyle(uint8_t p) {
 
-  uint8_t lvl   = BOX_NORMAL;
-  bool    acked = true;
+  uint8_t lvl = BOX_NORMAL;
 
   for (uint8_t i = 0; i < AL_COUNT; i++) {
-
-    const AlarmRun &r = alarmRun[i];
-
-    if (ALARMS[i].page != p || r.level == BOX_NORMAL) continue;
-
-    if (r.level > lvl) {
-      lvl   = r.level;
-      acked = r.acked;
-    }
-    else if (r.level == lvl) {
-      acked = acked && r.acked;
-    }
+    if (ALARMS[i].page == p && alarmRun[i].level > lvl) lvl = alarmRun[i].level;
   }
 
-  return flashStyle(lvl, acked);
+  return flashStyle(lvl);
 }
 
 
-// Susturulmamis kirmizi alarm var mi (ses tekrari icin)
-bool alarmKirmiziSuruyor() {
-  for (uint8_t i = 0; i < AL_COUNT; i++) if (alarmRun[i].level == BOX_ALARM && !alarmRun[i].acked) return true;
-  return false;
-}
-
-
-// Kirmizi alarm var mi, susturulmus olsa da (uyari LED'i sabit yanar, ses_gece.ino)
+// Kirmizi alarm var mi (ses tekrari ve uyari LED'i, ses_gece.ino)
 bool alarmKirmiziVar() {
   for (uint8_t i = 0; i < AL_COUNT; i++) if (alarmRun[i].level == BOX_ALARM) return true;
   return false;
 }
 
 
-// Ust bara kisa dokunus: yanip sonen alarmlari sustur. Yoksa false.
-bool alarmAcknowledge() {
-
-  bool any = false;
-
-  for (uint8_t i = 0; i < AL_COUNT; i++) {
-    if (alarmRun[i].level != BOX_NORMAL && !alarmRun[i].acked) {
-      alarmRun[i].acked = true;
-      any = true;
-    }
-  }
-
-  if (any) Serial.println("[alarm] susturuldu");
-  return any;
-}
 
 // ---------------- VITES ISIGI ----------------
 //

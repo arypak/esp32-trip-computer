@@ -171,3 +171,34 @@ bool yakitKismi(YakitKal &k, float pompaL);
 // fazla gidildiyse bu deponunki, yoksa son olculen deponunki, o da yoksa 5 km'den sonra bu deponunki.
 // Kalan = depo - harcanan + kismi dolumlar (depo hacmini asmaz).
 float yakitMenzilKm(const YakitKal &k, float depoL, float harcananL, float yolKm, float simdikiL100);
+
+
+// ---------------- Bakim hatirlatici ----------------
+//
+// Aracin kilometresi kullanicinin girdigi degerle GPS'in olctugu yoldan; tarih ay hassasiyetinde (bakim
+// etiketleri "km / ay" verir). Ay indeksi: yil * 12 + ay - 1 (0: bilinmiyor / ayarlanmadi).
+
+static inline uint16_t ayIndeks(uint16_t yil, uint8_t ay) { return (uint16_t)(yil * 12u + ay - 1u); }
+
+enum BakimDurum : uint8_t {
+  BAKIM_AYARSIZ    = 0,   // ne km ne ay ayarli (ya da araliklari KAPALI)
+  BAKIM_VAKIT_VAR  = 1,
+  BAKIM_YAKLASIYOR = 2,   // 1000 km ya da 1 ay kaldi
+  BAKIM_GELDI      = 3,   // km'si ya da ayi geldi / gecti
+};
+
+struct BakimSonuc {
+  BakimDurum durum;
+  bool       kmVar;       // km olcusu acik ve ayarli
+  int32_t    kmKalan;     // eksi: gecti
+  bool       ayVar;       // ay olcusu acik, ayarli ve bugun biliniyor
+  int16_t    ayKalan;     // 0: bu ay, eksi: gecti
+};
+
+// sonrakiKm / sonrakiAy 0: ayarlanmadi. araKm / araAy 0: o olcu KAPALI (sonraki degeri saklanir ama sayilmaz).
+// bugunAy 0: tarih bilinmiyor (ay olcusu sayilmaz).
+BakimSonuc bakimHesapla(double odoKm, uint32_t sonrakiKm, uint16_t sonrakiAy, uint16_t araKm, uint8_t araAy, uint16_t bugunAy);
+
+// Ekrandaki tek satir ozet: en acil olcu. tur 0 km kaldi, 1 km gecti, 2 ay kaldi, 3 ay gecti, 4 bu ay;
+// deger mutlak (km ya da ay). Gosterilecek bir sey yoksa false.
+bool bakimOzet(const BakimSonuc &s, uint8_t &tur, int32_t &deger);

@@ -513,6 +513,46 @@ static void yakitTest() {
 }
 
 
+static void bakimTest() {
+  const uint16_t BUGUN = ayIndeks(2026, 12);
+  dogru("ay indeksi: Aralik 2026 + 3 ay = Mart 2027", BUGUN + 3 == ayIndeks(2027, 3));
+  BakimSonuc s = bakimHesapla(100000.0, 0, 0, 10000, 12, BUGUN);
+  dogru("hicbiri ayarli degil -> AYARSIZ", s.durum == BAKIM_AYARSIZ);
+  s = bakimHesapla(100000.0, 110000, 0, 10000, 12, BUGUN);
+  dogru("10000 km kaldi -> VAKIT VAR", s.durum == BAKIM_VAKIT_VAR && s.kmVar && s.kmKalan == 10000 && !s.ayVar);
+  s = bakimHesapla(109200.4, 110000, 0, 10000, 12, BUGUN);
+  dogru("800 km kaldi -> YAKLASIYOR", s.durum == BAKIM_YAKLASIYOR && s.kmKalan == 800);
+  s = bakimHesapla(110320.0, 110000, 0, 10000, 12, BUGUN);
+  dogru("320 km gecti -> GELDI", s.durum == BAKIM_GELDI && s.kmKalan == -320);
+  s = bakimHesapla(110320.0, 110000, 0, 0, 12, BUGUN);
+  dogru("km araligi KAPALI -> km sayilmaz, AYARSIZ", s.durum == BAKIM_AYARSIZ && !s.kmVar);
+  s = bakimHesapla(100000.0, 0, ayIndeks(2027, 6), 10000, 12, BUGUN);
+  dogru("6 ay kaldi -> VAKIT VAR", s.durum == BAKIM_VAKIT_VAR && s.ayVar && s.ayKalan == 6);
+  s = bakimHesapla(100000.0, 0, ayIndeks(2027, 1), 10000, 12, BUGUN);
+  dogru("gelecek ay -> YAKLASIYOR", s.durum == BAKIM_YAKLASIYOR && s.ayKalan == 1);
+  s = bakimHesapla(100000.0, 0, BUGUN, 10000, 12, BUGUN);
+  dogru("bu ay -> GELDI", s.durum == BAKIM_GELDI && s.ayKalan == 0);
+  s = bakimHesapla(100000.0, 0, ayIndeks(2027, 6), 10000, 12, 0);
+  dogru("tarih bilinmiyor -> ay sayilmaz ama ayarli: VAKIT VAR", s.durum == BAKIM_VAKIT_VAR && !s.ayVar);
+  s = bakimHesapla(105000.0, 110000, ayIndeks(2027, 1), 10000, 12, BUGUN);
+  dogru("km uzak, ay yakin -> YAKLASIYOR", s.durum == BAKIM_YAKLASIYOR);
+
+  uint8_t tur = 9; int32_t d = -1;
+  dogru("ozet: ayarsizken yok", !bakimOzet(bakimHesapla(1.0, 0, 0, 10000, 12, BUGUN), tur, d));
+  dogru("ozet: km uzak, ay yakin -> 1 ay kaldi", bakimOzet(s, tur, d) && tur == 2 && d == 1);
+  s = bakimHesapla(105000.0, 110000, ayIndeks(2027, 6), 10000, 12, BUGUN);
+  dogru("ozet: ikisi de uzak -> km (5000 km kaldi)", bakimOzet(s, tur, d) && tur == 0 && d == 5000);
+  s = bakimHesapla(110320.0, 110000, ayIndeks(2027, 1), 10000, 12, BUGUN);
+  dogru("ozet: km gecti -> 320 km gecti", bakimOzet(s, tur, d) && tur == 1 && d == 320);
+  s = bakimHesapla(100000.0, 0, BUGUN, 10000, 12, BUGUN);
+  dogru("ozet: bu ay", bakimOzet(s, tur, d) && tur == 4 && d == 0);
+  s = bakimHesapla(100000.0, 0, ayIndeks(2026, 10), 10000, 12, BUGUN);
+  dogru("ozet: 2 ay gecti", bakimOzet(s, tur, d) && tur == 3 && d == 2);
+  s = bakimHesapla(100000.0, 0, ayIndeks(2027, 6), 10000, 12, 0);
+  dogru("ozet: sadece ay ayarli, tarih yok -> gosterilecek yok", !bakimOzet(s, tur, d));
+}
+
+
 int main() {
   gunesTest();
   konumTest();
@@ -520,6 +560,7 @@ int main() {
   openMeteoTest();
   bmeTest();
   yakitTest();
+  bakimTest();
   printf("\n%d / %d test gecti%s\n", toplam - hata, toplam, hata ? "  <-- HATA VAR" : "");
   return hata ? 1 : 0;
 }

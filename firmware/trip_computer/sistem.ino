@@ -40,6 +40,7 @@ void sistemGuncelle() {
   bool canli = gpsAlive(), ornek = gpsSonOrnek(o);
   yazD(VP_SIS_GPS, !canli ? 0 : gpsHasFix() ? 3 : (ornek && o.zamanGecerli) ? 2 : 1);
   yazD(VP_SIS_UYDU, canli ? gpsSatellites() : 0);
+  bakimOzetYaz(VP_SIS_BAKIM, VP_SIS_BAKIM_DEGER, VP_SIS_BAKIM_BIRIM, VP_SIS_BAKIM_TIRE);
   yazD(VP_SIS_WIFI, !guncAcik ? 0 : WiFi.status() == WL_CONNECTED ? 2 : 1);
   yazD(VP_SIS_HAFIZA, kayitFs == 1 ? 1 : kayitFs == 2 ? 2 : 0);
   yazD(VP_SIS_HAFIZA_MB, (uint16_t)((kayitToplam + 50000) / 100000));      // 0,1 MB birim

@@ -31,16 +31,18 @@
 
 static const uint8_t SAYFA_GORUNUM = 5, SAYFA_OZEL = 6, SAYFA_EKRAN = 7, SAYFA_GOSTERGE = 8, SAYFA_ALARMLAR = 9,
                      SAYFA_DUZENLE = 10, SAYFA_GPS = 11, SAYFA_BAGLANTI = 15, SAYFA_KAYIT = 16,
-                     SAYFA_DOLUM = 18;   // YAKIT ALIMI: yan menude yok, YAKIT'ta ortaya uzun basinca (yakit_dolum.ino)
+                     SAYFA_DOLUM = 18,   // YAKIT ALIMI: yan menude yok, YAKIT'ta ortaya uzun basinca (yakit_dolum.ino)
+                     SAYFA_BAKIM = 19, SAYFA_SAYI = 20, SAYFA_BAKIM_UYARI = 21;   // bakim.ino (20 ve 21 yan menusuz)
 
 static bool          setOpen    = false;
 static uint8_t       setPage    = SAYFA_GORUNUM;
 static uint8_t       editIdx    = 0;
 static int8_t        holdBtn    = -1;      // basili +/-: 0 alt-, 1 alt+, 2 ust-, 3 ust+, 4 kirmizi-, 5 kirmizi+, 6 isik-, 7 isik+,
-                                               // 8 gece isigi-, 9 gece isigi+
+                                               // 8 gece isigi-, 9 gece isigi+, 10-11 depo hacmi, 12-17 bakim (bakim.ino)
 static unsigned long holdNextMs = 0;
 static unsigned long setLastMs  = 0;
-static unsigned long setBasMs   = 0;      // son dokunusun basladigi an (YAKIT ALIMI: KATSAYI'ya uzun basis)
+static unsigned long setBasMs   = 0;      // son dokunusun basladigi an ve yeri (KATSAYI'ya, BAKIM YAPILDI'ya uzun basis)
+static int16_t       setBasX    = 0, setBasY = 0;
 
 bool settingsIsOpen() { return setOpen; }
 uint8_t settingsPage() { return setPage; }
@@ -249,6 +251,7 @@ static void gostergeYaz() {
   snprintf(buf, sizeof buf, "%u", red);
   ortalaMetin(SP_AYAR_KIRMIZI_P8, DIG_SPD_WHITE, buf, 504);
   yazD(VP_AYAR_ISIK, red > SHIFT_WINDOW_RPM ? red - SHIFT_WINDOW_RPM : 0);
+  yazD(VP_AYAR_DEMO, core8Found ? 2 : demoMode ? 1 : 0);   // ECU bagliyken demo acilmaz
 }
 
 static void alarmListeYaz() {
@@ -383,6 +386,7 @@ void settingsUpdate(unsigned long now) {
     stepButton(holdBtn);
     holdNextMs = now + 90;
   }
+  if (setPage == SAYFA_BAKIM) bakimBasiliDenetle(now, setBasX, setBasY, setBasMs);
   if (now - setLastMs < 50) return;
   setLastMs = now;
   switch (setPage) {
@@ -396,11 +400,22 @@ void settingsUpdate(unsigned long now) {
     case SAYFA_BAGLANTI: baglantiYaz();   break;
     case SAYFA_KAYIT:    kayitYaz();      break;
     case SAYFA_DOLUM:    dolumYaz(now);   break;
+    case SAYFA_BAKIM:    bakimYaz();      break;
+    case SAYFA_SAYI:     sayiYaz();       break;
+    case SAYFA_BAKIM_UYARI: uyariYaz(now); break;
   }
 }
 
 
 // ---------------- DOKUNMA (handleTouch'tan) ----------------
+
+// Tus takimi 3 x 4 (YAKIT ALIMI ve SAYI GIRISI ayni yerde): 0..8 = 1..9, 9 nokta / C, 10 sifir, 11 sil; disinda -1
+int8_t tusTakimiAt(int16_t x, int16_t y) {
+  int16_t cx = x - DOLUM_TUS_X0, cy = y - DOLUM_TUS_Y0;
+  const int16_t adx = DOLUM_TUS_W + DOLUM_TUS_ARA, ady = DOLUM_TUS_H + DOLUM_TUS_ARA;
+  if (cx < 0 || cy < 0 || cx / adx >= 3 || cy / ady >= 4 || cx % adx >= DOLUM_TUS_W || cy % ady >= DOLUM_TUS_H) return -1;
+  return (int8_t)((cy / ady) * 3 + cx / adx);
+}
 
 // +/- dugmeleri (arka planda cizili; koordinatlar arayuz.swift ile ayni)
 static int8_t stepButtonAt(int16_t x, int16_t y) {
@@ -417,6 +432,13 @@ static int8_t stepButtonAt(int16_t x, int16_t y) {
     if (y >= 216 && y < 296) {
       if (x >= 220 && x < 308) return 4;
       if (x >= 700 && x < 788) return 5;
+    }
+  }
+  else if (setPage == SAYFA_BAKIM) {
+    int16_t i = (y - BAKIM_SATIR_Y0) / BAKIM_SATIR_ADIM;     // 2 sonraki bakim ayi, 3 km araligi, 4 ay araligi
+    if (y >= BAKIM_SATIR_Y0 && i >= 2 && i <= 4 && (y - BAKIM_SATIR_Y0) % BAKIM_SATIR_ADIM < BAKIM_SATIR_H) {
+      if (x >= BAKIM_EKSI_X0 && x < BAKIM_EKSI_X0 + BAKIM_PM_W) return 12 + (i - 2) * 2;
+      if (x >= BAKIM_ARTI_X0 && x < BAKIM_ARTI_X0 + BAKIM_PM_W) return 13 + (i - 2) * 2;
     }
   }
   else if (setPage == SAYFA_DOLUM) {
@@ -443,7 +465,8 @@ static void stepButton(int8_t b) {
   else if (b <= 5) kirmiziAdim(b == 5 ? 1 : -1);
   else if (b <= 7) { blSeviye = b == 7 ? min<uint8_t>(blSeviye + 1, 9) : (blSeviye > 0 ? blSeviye - 1 : 0); isikOnizle(blSeviye); }
   else if (b <= 9) { geceSeviye = b == 9 ? min<uint8_t>(geceSeviye + 1, 9) : (geceSeviye > 0 ? geceSeviye - 1 : 0); isikOnizle(geceSeviye); }
-  else             depoAdim(b == 11 ? 1 : -1);
+  else if (b <= 11) depoAdim(b == 11 ? 1 : -1);
+  else             bakimAdim(b);
   setLastMs = 0;                       // degeri hemen yaz
 }
 
@@ -460,7 +483,7 @@ static void geceParlaklikX(int16_t x) {
 }
 
 void settingsTouchDown(int16_t x, int16_t y, unsigned long now) {
-  setBasMs = now;
+  setBasMs = now; setBasX = x; setBasY = y;
   int8_t b = stepButtonAt(x, y);
   if (b >= 0) {
     holdBtn = b;
@@ -486,12 +509,17 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
     backlightApply();                  // onizlemeden etkin seviyeye don
   }
   if (setPage == SAYFA_DOLUM && wasHold) uiPrefs.putUChar("depo_l", depoL);
+  if (setPage == SAYFA_BAKIM && wasHold) bakimKaydet();
   if (wasHold) return;
+
+  // Bakim uyarisi (acilista): nereye dokunulursa kapanir
+  if (setPage == SAYFA_BAKIM_UYARI) { settingsClose(); return; }
 
   // Geri: duzenlemeden listeye, ozel renkten gorunume, yoksa ayarlardan cikis
   if (y < 56 && x < 240) {
     if (setPage == SAYFA_DUZENLE)   settingsGo(SAYFA_ALARMLAR);
     else if (setPage == SAYFA_OZEL) settingsGo(SAYFA_GORUNUM);
+    else if (setPage == SAYFA_SAYI) settingsGo(SAYFA_BAKIM);
     else                            settingsClose();
     return;
   }
@@ -502,13 +530,18 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
     setLastMs = 0;
     return;
   }
+  if (setPage == SAYFA_SAYI) {
+    sayiDokun(x, y);
+    setLastMs = 0;
+    return;
+  }
 
   // Soldaki bolumler
   if (x < 212 && y >= AYAR_SB_Y0) {
     int k = (y - AYAR_SB_Y0) / AYAR_SB_ADIM;
     static const uint8_t hedef[AYAR_SB_N] = { SAYFA_GORUNUM, SAYFA_EKRAN, SAYFA_GOSTERGE, SAYFA_ALARMLAR, SAYFA_GPS, SAYFA_BAGLANTI,
-                                              SAYFA_KAYIT };
-    if (k >= 0 && k < AYAR_SB_N && (y - AYAR_SB_Y0) % AYAR_SB_ADIM < 52) settingsGo(hedef[k]);
+                                              SAYFA_KAYIT, SAYFA_BAKIM };
+    if (k >= 0 && k < AYAR_SB_N) settingsGo(hedef[k]);
     return;
   }
 
@@ -539,6 +572,11 @@ void settingsTouchUp(int16_t x, int16_t y, unsigned long now) {
 
     case SAYFA_GOSTERGE:
       if (y >= 92 && y < 164 && x >= 228 && x < 786) rpmMaxSec((uint8_t)((x - 228) / 186));
+      else if (y >= DEMO_SATIR_Y0 && y < DEMO_SATIR_Y0 + DEMO_SATIR_H && x >= 228) toggleDemo();   // ECU varken bir sey yapmaz
+      break;
+
+    case SAYFA_BAKIM:
+      bakimDokun(x, y);
       break;
 
     case SAYFA_EKRAN:

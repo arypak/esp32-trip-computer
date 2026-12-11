@@ -168,6 +168,7 @@ float getEngineRunMin();    // son sifirlamadan beri motorun calistigi dakika
 float getTripKm();          // son sifirlamadan beri GPS ile gidilen km (kontak kapaninca silinmez)
 float getFuelAvgL100();     // son sifirlamadan beri ortalama L/100 km; 1 km'den azsa NAN
 void  fuelAddKm(float km);  // SparkGps her GPS cozumunde cagirir
+double fuelTotalKm();       // acilistan beri GPS yolu, km (hic sifirlanmaz; aracin km sayaci bundan ilerler)
 void  resetFuelTrip();      // elle sifirlama: litre, yol ve sure 0; depo olcumu bozulur (kalibrasyona sayilmaz)
 
 // Depo kalibrasyonu ve menzil (cihazda, NVS "sparkfuel"; ekran: YAKIT ALIMI sayfasi)

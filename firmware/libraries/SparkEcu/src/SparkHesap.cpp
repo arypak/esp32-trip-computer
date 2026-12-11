@@ -605,3 +605,37 @@ float yakitMenzilKm(const YakitKal &k, float depoL, float harcananL, float yolKm
   if (kalan <= 0.0f) return 0.0f;
   return kalan / ort * 100.0f;
 }
+
+
+// ---------------- Bakim hatirlatici ----------------
+
+static const int32_t BAKIM_YAKIN_KM = 1000;
+static const int16_t BAKIM_YAKIN_AY = 1;
+
+BakimSonuc bakimHesapla(double odoKm, uint32_t sonrakiKm, uint16_t sonrakiAy, uint16_t araKm, uint8_t araAy, uint16_t bugunAy) {
+  BakimSonuc s = { BAKIM_AYARSIZ, false, 0, false, 0 };
+  bool kmAcik = araKm > 0 && sonrakiKm > 0, ayAcik = araAy > 0 && sonrakiAy > 0;
+  if (!kmAcik && !ayAcik) return s;
+  s.kmVar = kmAcik;
+  if (kmAcik) s.kmKalan = (int32_t)sonrakiKm - (int32_t)lround(odoKm);
+  s.ayVar = ayAcik && bugunAy > 0;
+  if (s.ayVar) s.ayKalan = (int16_t)((int32_t)sonrakiAy - (int32_t)bugunAy);
+  if ((s.kmVar && s.kmKalan <= 0) || (s.ayVar && s.ayKalan <= 0))                            s.durum = BAKIM_GELDI;
+  else if ((s.kmVar && s.kmKalan <= BAKIM_YAKIN_KM) || (s.ayVar && s.ayKalan <= BAKIM_YAKIN_AY)) s.durum = BAKIM_YAKLASIYOR;
+  else                                                                                          s.durum = BAKIM_VAKIT_VAR;
+  return s;
+}
+
+bool bakimOzet(const BakimSonuc &s, uint8_t &tur, int32_t &deger) {
+  if (s.durum == BAKIM_AYARSIZ || (!s.kmVar && !s.ayVar)) return false;
+  int kmAcil = !s.kmVar ? -1 : s.kmKalan <= 0 ? 2 : s.kmKalan <= BAKIM_YAKIN_KM ? 1 : 0;
+  int ayAcil = !s.ayVar ? -1 : s.ayKalan <= 0 ? 2 : s.ayKalan <= BAKIM_YAKIN_AY ? 1 : 0;
+  if (kmAcil >= ayAcil) {                    // esitse km (daha somut)
+    tur   = s.kmKalan >= 0 ? 0 : 1;
+    deger = s.kmKalan >= 0 ? s.kmKalan : -s.kmKalan;
+  } else {
+    tur   = s.ayKalan > 0 ? 2 : s.ayKalan == 0 ? 4 : 3;
+    deger = s.ayKalan >= 0 ? s.ayKalan : -s.ayKalan;
+  }
+  return true;
+}

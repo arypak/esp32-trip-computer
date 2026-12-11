@@ -525,12 +525,20 @@ float getFuelAvgL100() {
 }
 
 
+static double toplamKm = 0.0;           // acilistan beri GPS yolu (tekduze artar; bakim km sayaci farkini alir)
+
 void fuelAddKm(float km) {
 
   if (km <= 0.0f) return;
 
   tripKm   += km;
+  toplamKm += km;
   fuelDirty = true;
+}
+
+
+double fuelTotalKm() {
+  return toplamKm;
 }
 
 

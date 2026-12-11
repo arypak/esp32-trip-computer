@@ -8,7 +8,7 @@
 //  Ses: ekranin kendi buzzer'i. Sistem degiskeni 0x00A0'a yazilan sayi bip
 //  suresi (8 ms birim; T5L DGUS II kilavuzu: 5A A5 05 82 00A0 007D = 1 sn).
 //  Tek komut, ekranin islemcisi calar: cizime ve ESP32'ye yuk getirmez.
-//  Kirmizi alarm: 3 bip, susturulana kadar 20 sn'de bir 2 bip. Sari: 1 kisa.
+//  Kirmizi alarm: 3 bip, deger normale donene kadar 20 sn'de bir 2 bip (elle susturma yok). Sari: 1 kisa.
 //  AYARLAR > ALARMLAR > SESLI UYARI kapatir (DENE ayardan bagimsiz calar).
 //
 //  Gece modu (AYARLAR > EKRAN): OTOMATIK'te gunes ufkun 3 derece altina
@@ -47,7 +47,7 @@ void sesGuncelle(unsigned long now) {
     bipKalan--;
     bipSonraki = now + bipSure + bipAra;
   }
-  if (sesAcik && alarmKirmiziSuruyor() && (long)(now - alarmTekrarMs) >= 20000) {   // damga now'dan yeni olabilir
+  if (sesAcik && alarmKirmiziVar() && (long)(now - alarmTekrarMs) >= 20000) {   // damga now'dan yeni olabilir
     alarmTekrarMs = now;
     bipCal(2, 150, 120);
   }
@@ -57,8 +57,8 @@ void sesGuncelle(unsigned long now) {
 // ---------------- uyari LED'i ----------------
 //
 //  v2-S3 kart, kart disi ve istege bagli: EXT pin 3 (GPIO2) -> 150 ohm -> kirmizi LED -> EXT pin 2 (GND).
-//  Susturulmamis kirmizi alarmda ekrandaki kirmizi kutuyla ayni saatte yanip soner (250 ms), susturulunca
-//  alarm bitene kadar sabit yanar; sari alarmda yanmaz. Parlakligi ekran isigini izler (gece kisik).
+//  Kirmizi alarm surdukce ekrandaki kirmizi kutuyla ayni saatte yanip soner (250 ms); sari alarmda yanmaz.
+//  Parlakligi ekran isigini izler (gece kisik).
 //  Lamba testi: acilis ekrani boyunca, en az 1 sn yanar (ECU USB'si acilamazsa sabit kalir: ariza).
 //  LED takili degilse pin bosta; zarari yok.
 
@@ -89,8 +89,7 @@ void uyariLedDene() {
 void uyariLedGuncelle(unsigned long now) {
   uint8_t d = (long)(now - ledTestBitis) < 0 ? 1
             : (long)(now - ledDeneBitis) < 0 ? 2
-            : alarmKirmiziSuruyor()           ? 2
-            : alarmKirmiziVar()               ? 1 : 0;
+            : alarmKirmiziVar()               ? 2 : 0;
   if (d != ledDurum) {
     ledDurum = d;
     Serial.printf("[led] %s (parlaklik %u/255)\n", d == 2 ? "yanip soner" : d == 1 ? "sabit" : "sonuk", d ? ledParlaklik() : 0);
