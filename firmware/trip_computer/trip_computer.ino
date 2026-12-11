@@ -1081,6 +1081,7 @@ static void seriKomut() {
     if (c == '\r' || c == '\n') {
       satir[n] = 0;
       if (strcmp(satir, "gunc") == 0) guncellemeModu(true);
+      else if (strcmp(satir, "gunc 0") == 0) guncellemeModu(false);
       else if (strcmp(satir, "surum") == 0) Serial.printf("[surum] %d.%d.%d\n", SURUM_ANA, SURUM_ALT, SURUM_YAMA);
       else if (strcmp(satir, "demo") == 0) toggleDemo();
       else if (strncmp(satir, "sayfa ", 6) == 0) {                                  // sekmeye dokunmak gibi (demo ya da ECU)
@@ -1088,6 +1089,7 @@ static void seriKomut() {
         if (uiState == UI_DASH && p >= 0 && p < PAGE_COUNT) changePage((uint8_t)p);
       }
       else if (strcmp(satir, "bakim") == 0) bakimYazdir();
+      else if (strcmp(satir, "wifidene") == 0) wifiDene();                           // kayitli aga baglanip ayril (baglanti.ino)
       else if (strncmp(satir, "odo ", 4) == 0) bakimOdoAyarla(atof(satir + 4));     // aracin km'si (masada)
       else if (strcmp(satir, "bakimuyari") == 0) bakimUyariBaslat(true);            // acilis uyarisini simdi goster
       else if (strcmp(satir, "bakimyapildi") == 0) bakimYapildi();                   // BAKIM YAPILDI dugmesi gibi

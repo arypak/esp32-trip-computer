@@ -11,7 +11,7 @@
 //  - Hic tasinmayanlar (karta ozel): cihazin kendi ag adi ve sifresi, kayit sayaci, guncelleme durumu.
 //  - Yalniz istenirse yuklenenler (olcum verisi, masada demo ile birikir): yolculuk, yakit sayaclari,
 //    performans dereceleri, tur cizgisi, barometre gecmisi, son konum. Yakit kalibrasyonu (katsayi) ayar sayilir.
-//  - Hotspot sifresi dosyaya yalniz istenirse girer (dosya duz metin).
+//  - WiFi sifreleri (wifi_sifre, wifi_sifre2...) dosyaya yalniz istenirse girer (dosya duz metin).
 //  Yukleme bitince cihaz yeniden baslar: ayarlar acilista okunuyor.
 // ════════════════════════════════════════════════════════════════
 
@@ -82,7 +82,7 @@ static bool yedekDeger(String &o, nvs_handle_t h, const char *k, nvs_type_t t) {
   return true;
 }
 
-// GET /ayarlar.txt (?sifre=1: hotspot sifresi de)
+// GET /ayarlar.txt (?sifre=1: WiFi sifreleri de)
 static void yedekIndir() {
   bool sifre = web.arg("sifre") == "1";
   String o = "# ESP32 Trip Computer ayar yedegi\n# surum " + surumYazi() + "\n# ad_alani\tanahtar\ttip\tdeger\n";
@@ -97,7 +97,7 @@ static void yedekIndir() {
       nvs_entry_info(it, &bilgi);
       const char *tip = yedekTipAdi(bilgi.type);
       if (tip && !yedekListede(bilgi.key, YEDEK_HIC, sizeof YEDEK_HIC / sizeof *YEDEK_HIC) &&
-          (sifre || strcmp(bilgi.key, "wifi_sifre") != 0)) {
+          (sifre || strncmp(bilgi.key, "wifi_sifre", 10) != 0)) {
         String satir = String(ad) + "\t" + bilgi.key + "\t" + tip + "\t";
         if (yedekDeger(satir, h, bilgi.key, bilgi.type)) { o += satir; o += '\n'; adet++; }
       }
@@ -106,7 +106,7 @@ static void yedekIndir() {
     nvs_release_iterator(it);
     nvs_close(h);
   }
-  Serial.printf("[yedek] %u anahtar indirildi%s\n", adet, sifre ? " (hotspot sifresiyle)" : "");
+  Serial.printf("[yedek] %u anahtar indirildi%s\n", adet, sifre ? " (WiFi sifreleriyle)" : "");
   web.sendHeader("Content-Disposition", "attachment; filename=trip_ayarlar.txt");
   web.send(200, "text/plain; charset=utf-8", o);
 }

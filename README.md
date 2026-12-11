@@ -42,7 +42,9 @@ Sierra, and the boot animation shows that car.
   sensor and the sensor inputs work, with buttons to test the warning LED and the buzzer. Settings can be downloaded from and
   uploaded to the web page, for example to move them to a new board.
 - **Night mode:** the sun's elevation is computed from the GPS position and time; the display dims after dusk.
-- **Weather** through the phone's hotspot (Open-Meteo), and an optional BME280 for outside temperature and pressure.
+- **Weather** over WiFi (Open-Meteo), and an optional BME280 for outside temperature and pressure. Up to three
+  networks are saved, for example the home WiFi and the phone's hotspot; the first one in the list that is in range
+  is used, so updates from home keep working while the phone's hotspot covers the road.
 - **Units:** metric or US; seven-colour palette.
 - **No DGUS needed:** DWIN's own display tool runs only on Windows. Here every display file (backgrounds, icons, touch and
   display tables, boot animation) is generated from code on macOS with Swift and Python.

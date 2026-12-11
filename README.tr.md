@@ -40,7 +40,9 @@ o araba var.
   sensör girişlerinin çalışıp çalışmadığını tek bakışta gösterir; uyarı LED'ini ve buzzer'ı denemek için düğmeleri var. Ayarlar web
   sayfasından indirilip başka bir karta yüklenebilir.
 - **Gece modu:** GPS'in konum ve saatinden güneşin yüksekliğini hesaplar, hava kararınca ekranı kısar.
-- **Hava durumu** telefonun hotspot'u üzerinden (Open-Meteo); isteğe bağlı BME280 ile dış sıcaklık ve basınç.
+- **Hava durumu** WiFi üzerinden (Open-Meteo); isteğe bağlı BME280 ile dış sıcaklık ve basınç. En çok üç ağ
+  kaydedilir, örneğin ev WiFi'si ve telefonun hotspot'u; listede üstte olan ve görünen ağa bağlanır. Böylece evden
+  güncelleme sürerken yolda telefonun hotspot'u kullanılır.
 - **Birimler:** metrik ya da ABD birimleri; yedi renkli palet.
 - **DGUS gerektirmeyen ekran tasarımı:** DWIN'in Windows'a özel DGUS aracı kullanılmıyor. Bütün ekran dosyaları
   (arka planlar, ikonlar, dokunma ve gösterim tabloları, açılış animasyonu) Mac'te Swift ve Python ile koddan üretilir.

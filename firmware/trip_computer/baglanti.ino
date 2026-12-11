@@ -10,20 +10,23 @@
 //  yazar. Acikken:
 //    - ArduinoOTA: Mac bu aga baglanip 192.168.4.1'e yazilim yukler
 //      (ekranda YAZILIM GUNCELLENIYOR ve yuzde; bitince yeniden baslar).
-//    - Web sayfasi http://192.168.4.1: telefon hotspot adi / sifresi ve
+//    - Web sayfasi http://192.168.4.1: WiFi aglari (ev WiFi'si, telefon hotspot'u; en cok 3) ve
 //      internetten hava durumu secimi.
 //    - Ekran dosyalari (SD kartsiz): Mac'teki uretici/wifi_yaz.py 32 KB bloklari /blok'a yollar; ESP32
 //      her blogu ekranin RAM'ine (0x8000, 137 x 240 bayt) yazar, sonra T5L 0x00AA ile flash'a
 //      (kilavuz "0xAA 02 mode serial port update 32.ICL"). /ekran_bitti ekrani yeniden baslatir.
 //      0..103. bloklar (yazi tipi, sistem) yazilmaz; yanlis yazilirsa SD kartla geri donulur.
-//    Hotspot / ev WiFi'si ayarliysa ayni anda ona da baglanir (AP + STA): Mac internetten kopmadan
-//    trip.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir. WiFi'den yazilim yuklenince
+//    Kayitli bir WiFi agi gorunuyorsa ayni anda ona da baglanir (AP + STA; staGuncelle): Mac internetten
+//    kopmadan trip.local'a yukler. Islem olmazsa 20 dk sonra kendiliginden kapanir. WiFi'den yazilim yuklenince
 //    ESP32 yeniden baslar ve mod 5 dk acik kalir (NVS "gunc_sonra"); ekran dosyasi yazilinca da 5 dk.
 //    Arka arkaya yuklemede ayarlardan tekrar acmak gerekmez. Mod acikken ESP32 beklenmedik sekilde
 //    yeniden baslarsa (guc dususu, cokme) mod yine 5 dk acik doner (NVS "gunc_acik").
 //    Masada USB seri hattan "gunc" yazmak da modu acar (seriKomut, ana dosya).
-//  HAVA DURUMU: ayarliysa 30 dk'da bir (basarisizsa 5 dk) telefon
-//  hotspot'una baglanir, Open-Meteo'dan (hesap gerekmez) son konumun
+//  WiFi AGLARI (1.5.1): en cok 3, oncelik sirasiyla. Taranir, gorunenlerden listede en ustteki secilir
+//  (en guclu degil: evde telefonun hotspot'u da aciksa Mac'in agina baglansin, trip.local kopmasin).
+//  NVS: 1. ag "wifi_ssid" / "wifi_sifre" (eski tek ag ayari), 2. ve 3. "wifi_ssid2" / "wifi_sifre2" ...
+//  HAVA DURUMU: ayarliysa 30 dk'da bir (basarisizsa 5 dk) gorunen kayitli
+//  aga baglanir, Open-Meteo'dan (hesap gerekmez) son konumun
 //  havasini ceker, baglantiyi keser. Konum 2 ondalikla (~1 km) gider.
 //  Cekim ayri gorevde (cekirdek 0): gosterge takilmaz. Guncelleme modu
 //  acikken cekilmez.
@@ -42,14 +45,39 @@ static uint32_t      apSifre      = 0;
 static char          apAd[16];
 
 static bool          havaAcik     = false;
-static char          wifiSsid[33] = "";
-static char          wifiSifre[65] = "";
+static const uint8_t WIFI_N       = 3;
+struct WifiAg { char ssid[33]; char sifre[65]; };
+static WifiAg        wifiAg[WIFI_N];
 static TaskHandle_t  havaGorevi   = nullptr;
 static volatile bool havaIstek    = false, havaMesgul = false, havaHazir = false;
+static volatile bool wifiDeneIstek = false;  // seri "wifidene": gorev baglanip ayrilir, hava cekmez
+static volatile int8_t hotYuva    = -1;      // gorevin son baglandigi ag (-1: yok)
+static volatile int8_t wifiDeneSonuc = -3;   // -3 yok, -2 bulunamadi / baglanamadi, 0.. baglanilan ag
 static volatile uint8_t hotSon    = 0;       // son deneme: 0 yok, 3 baglaniyor, 4 basarili, 5 bulunamadi
 static HavaDurumu    havaGelen;
 static double        havaLat = 0, havaLon = 0;
 static unsigned long havaSonDenemeMs = 0;
+
+// NVS anahtarlari: 1. ag eski tek ag ayariyla ayni ("wifi_ssid"), sonrakiler "wifi_ssid2", "wifi_ssid3"
+static void wifiAnahtar(uint8_t i, char *ssidK, char *sifreK) {
+  if (i == 0) { strcpy(ssidK, "wifi_ssid"); strcpy(sifreK, "wifi_sifre"); return; }
+  sprintf(ssidK, "wifi_ssid%u", i + 1);
+  sprintf(sifreK, "wifi_sifre%u", i + 1);
+}
+
+static bool wifiAyarli() {
+  for (uint8_t i = 0; i < WIFI_N; i++) if (wifiAg[i].ssid[0]) return true;
+  return false;
+}
+
+// Taramada gorunen, listede en ustteki kayitli ag; yoksa -1
+static int8_t wifiSec(int n) {
+  for (uint8_t i = 0; i < WIFI_N; i++) {
+    if (!wifiAg[i].ssid[0]) continue;
+    for (int k = 0; k < n; k++) if (WiFi.SSID(k) == wifiAg[i].ssid) return (int8_t)i;
+  }
+  return -1;
+}
 
 static uint8_t       bmeAdr = 0;
 static bool          bmeNem = false;
@@ -128,20 +156,26 @@ static void webAna() {
   if (esp_reset_reason() == ESP_RST_PANIC || esp_reset_reason() == ESP_RST_TASK_WDT || esp_reset_reason() == ESP_RST_INT_WDT ||
       esp_reset_reason() == ESP_RST_WDT || esp_reset_reason() == ESP_RST_BROWNOUT)
     h += "<br>Son yeniden baslama: " + String(resetSebebi());
-  h += "<br>Hotspot: " + (wifiSsid[0] ? htmlKacis(wifiSsid) : String("ayarlanmadi"));
+  String aglar;
+  for (uint8_t i = 0; i < WIFI_N; i++) if (wifiAg[i].ssid[0]) aglar += (aglar.length() ? ", " : "") + htmlKacis(wifiAg[i].ssid);
+  h += "<br>WiFi aglari: " + (aglar.length() ? aglar : String("ayarlanmadi"));
   h += String("<br>Hava durumu: ") + (havaAcik ? "acik" : "kapali");
   if (havaNet.gecerli && havaNetMs) h += "<br>Son hava: " + String(havaNet.sicaklikC, 1) + " C, " + String((millis() - havaNetMs) / 60000) + " dk once";
-  if (WiFi.status() == WL_CONNECTED) h += "<br>WiFi'de: " + WiFi.localIP().toString() + " (trip.local)";
-  h += F("</div><form method=post action=/kaydet class=k><label>WiFi adi (telefon hotspot'u ya da ev WiFi'si)</label><input type=text name=ssid maxlength=32 value='");
-  h += htmlKacis(wifiSsid);
-  h += F("'><label>Hotspot sifresi (bos birakirsan eskisi kalir)</label><input type=password name=sifre maxlength=64>"
-         "<label><input type=checkbox name=hava value=1 ");
+  if (WiFi.status() == WL_CONNECTED) h += "<br>Bagli: " + htmlKacis(WiFi.SSID().c_str()) + ", " + WiFi.localIP().toString() + " (trip.local)";
+  h += F("</div><form method=post action=/kaydet class=k><b>WiFi aglari</b><p>Ev WiFi'si, telefon hotspot'u... Gorunenlerden "
+         "listede en ustteki secilir: guncellemeyi evden yapiyorsan ev agi 1. sirada olsun. Adi silinen ag kaldirilir.</p>");
+  for (uint8_t i = 0; i < WIFI_N; i++) {
+    h += "<label>" + String(i + 1) + ". ag adi</label><input type=text name=ssid" + String(i) + " maxlength=32 value='" +
+         htmlKacis(wifiAg[i].ssid) + "'><label>" + String(i + 1) + ". ag sifresi (degistirmeyeceksen bos birak)</label>"
+         "<input type=password name=sifre" + String(i) + " maxlength=64>";
+  }
+  h += F("<label><input type=checkbox name=hava value=1 ");
   if (havaAcik) h += "checked";
   h += F("> Internetten hava durumu (yaklasik konum Open-Meteo'ya gider)</label><button>Kaydet</button></form>"
          "<p><a href='/kayit' style='color:#4a9eff'>Surus kayitlari</a></p>"
-         "<div class=k><b>Ayar yedegi</b><p>Alarm sinirlari, renkler, isik, birimler, hotspot adi ve ev konumu. Yeni karta "
+         "<div class=k><b>Ayar yedegi</b><p>Alarm sinirlari, renkler, isik, birimler, WiFi aglari, bakim ve ev konumu. Yeni karta "
          "gecerken: buradan indir, yeni kartin bu sayfasindan yukle.</p><a href='/ayarlar.txt' style='color:#4a9eff'>Ayarlari indir</a> "
-         "&middot; <a href='/ayarlar.txt?sifre=1' style='color:#4a9eff'>hotspot sifresiyle</a> (dosya duz metin, paylasma)"
+         "&middot; <a href='/ayarlar.txt?sifre=1' style='color:#4a9eff'>WiFi sifreleriyle</a> (dosya duz metin, paylasma)"
          "<form method=post action=/ayarlar/yukle enctype=multipart/form-data><label>Yedek dosyasi</label>"
          "<input type=file name=dosya accept='.txt'><label><input type=checkbox name=veri value=1> Yolculuk ve yakit sayaclari, "
          "performans dereceleri de (masadaki demo verisini tasimak istemiyorsan bos birak)</label>"
@@ -160,22 +194,84 @@ static void webDurum() {
   web.send(200, "text/plain; charset=utf-8", s);
 }
 
+// Guncelleme modunda kayitli aga baglanma (AP + STA): tara, gorunen en ustteki kayitli aga baglan; kopar ya da
+// bulunamazsa 30 sn sonra yeniden. Bekletmez (tarama arka planda): loop takilmaz, bekci tetiklenmez.
+static uint8_t       staAdim = 0;        // 0 tara, 1 taraniyor, 2 baglaniyor, 3 bagli, 4 bekle
+static unsigned long staAdimMs = 0;
+static int8_t        staYuva = -1;
+
+static void staGuncelle(unsigned long now) {
+  if (!wifiAyarli()) return;
+  switch (staAdim) {
+    case 0:
+      if (WiFi.status() != WL_CONNECTED) WiFi.disconnect();     // yarim kalan baglanma taramayi engellemesin
+      WiFi.scanNetworks(true);
+      staAdim = 1; staAdimMs = now;
+      break;
+    case 1: {
+      int n = WiFi.scanComplete();
+      if (n == WIFI_SCAN_RUNNING && now - staAdimMs < 10000) break;
+      staYuva = n > 0 ? wifiSec(n) : -1;
+      WiFi.scanDelete();
+      if (staYuva >= 0) { WiFi.begin(wifiAg[staYuva].ssid, wifiAg[staYuva].sifre); staAdim = 2; }
+      else              { staAdim = 4; Serial.printf("[wifi] kayitli ag gorunmuyor (%d ag tarandi)\n", n); }
+      staAdimMs = now;
+      break;
+    }
+    case 2:
+      if (WiFi.status() == WL_CONNECTED) {
+        staAdim = 3;
+        Serial.printf("[wifi] %u. ag (%s) baglandi: %s (trip.local)\n", staYuva + 1, wifiAg[staYuva].ssid, WiFi.localIP().toString().c_str());
+      } else if (now - staAdimMs > 15000) {
+        staAdim = 4; staAdimMs = now;
+        Serial.printf("[wifi] %u. aga baglanilamadi (sifre?)\n", staYuva + 1);
+      }
+      break;
+    case 3:
+      if (WiFi.status() != WL_CONNECTED) { staAdim = 4; staAdimMs = now; Serial.println("[wifi] ag baglantisi koptu"); }
+      break;
+    default:
+      if (now - staAdimMs >= 30000) staAdim = 0;
+      break;
+  }
+}
+
 static void webKaydet() {
-  String s = web.arg("ssid"), p = web.arg("sifre");
-  s.trim();
-  strlcpy(wifiSsid, s.c_str(), sizeof wifiSsid);
-  if (p.length()) strlcpy(wifiSifre, p.c_str(), sizeof wifiSifre);
+  uint8_t adet = 0;
+  for (uint8_t i = 0; i < WIFI_N; i++) {
+    char a[8], b[8], ks[12], kp[12];
+    snprintf(a, sizeof a, "ssid%u", i);
+    snprintf(b, sizeof b, "sifre%u", i);
+    String s = web.arg(a), p = web.arg(b);
+    s.trim();
+    bool ayni = s == wifiAg[i].ssid;
+    strlcpy(wifiAg[i].ssid, s.c_str(), sizeof wifiAg[i].ssid);
+    if (p.length())                        strlcpy(wifiAg[i].sifre, p.c_str(), sizeof wifiAg[i].sifre);
+    else if (!ayni || !wifiAg[i].ssid[0])  wifiAg[i].sifre[0] = 0;   // yeni ag sifresiz (acik ag) ya da silindi
+    wifiAnahtar(i, ks, kp);
+    uiPrefs.putString(ks, wifiAg[i].ssid);
+    uiPrefs.putString(kp, wifiAg[i].sifre);
+    if (wifiAg[i].ssid[0]) adet++;
+  }
   havaAcik = web.hasArg("hava");
-  uiPrefs.putString("wifi_ssid", wifiSsid);
-  if (p.length()) uiPrefs.putString("wifi_sifre", wifiSifre);
   uiPrefs.putUChar("hava", havaAcik ? 1 : 0);
   havaSonDenemeMs = 0;
   hotSon = 0;
   guncAcilisMs = millis();
   web.sendHeader("Location", "/");
   web.send(303);
-  if (guncAcik && wifiSsid[0]) { WiFi.mode(WIFI_AP_STA); WiFi.begin(wifiSsid, wifiSifre); }   // hemen baglan
-  Serial.printf("[wifi] hotspot '%s' kaydedildi, hava %s\n", wifiSsid, havaAcik ? "acik" : "kapali");
+  // Bagli olunan ag listede kaldiysa yeniden baglanilmaz (kaydettikten sonra acilan sayfa kopmasin); yoksa hemen taranir
+  if (guncAcik && wifiAyarli()) {
+    WiFi.mode(WIFI_AP_STA);
+    bool listede = false;
+    if (WiFi.status() == WL_CONNECTED)
+      for (uint8_t i = 0; i < WIFI_N; i++) if (wifiAg[i].ssid[0] && WiFi.SSID() == wifiAg[i].ssid) { listede = true; staYuva = i; }
+    if (!listede) staAdim = 0;
+  } else if (guncAcik) {
+    WiFi.disconnect();                                    // hepsi silindi: yalniz kendi agi
+    WiFi.mode(WIFI_AP);
+  }
+  Serial.printf("[wifi] %u ag kaydedildi, hava %s\n", adet, havaAcik ? "acik" : "kapali");
 }
 
 
@@ -394,9 +490,9 @@ void guncellemeModu(bool ac) {
   if (ac) {
     char sifre[12];
     snprintf(sifre, sizeof sifre, "%08lu", (unsigned long)apSifre);
-    WiFi.mode(wifiSsid[0] ? WIFI_AP_STA : WIFI_AP);
+    WiFi.mode(wifiAyarli() ? WIFI_AP_STA : WIFI_AP);
     WiFi.softAP(apAd, sifre);
-    if (wifiSsid[0]) WiFi.begin(wifiSsid, wifiSifre);     // ayni anda ev WiFi'si / hotspot (Mac internetten kopmasin)
+    staAdim = 0; staYuva = -1;                             // ayni anda kayitli aga (Mac internetten kopmasin; staGuncelle)
     ArduinoOTA.setHostname("trip");
     ArduinoOTA.onStart(otaBasladi);
     ArduinoOTA.onProgress(otaIlerledi);
@@ -440,16 +536,30 @@ void havaAcKapa() {
 
 // ---------------- hava durumu gorevi (cekirdek 0) ----------------
 
+// Gorunen en ustteki kayitli aga baglan, bekleyerek (yalniz bu gorevden: tarama 2-3 sn, baglanma en cok sureMs)
+static int8_t wifiBaglanBekle(uint32_t sureMs) {
+  WiFi.mode(WIFI_STA);
+  int n = WiFi.scanNetworks();
+  int8_t i = n > 0 ? wifiSec(n) : -1;
+  WiFi.scanDelete();
+  if (i < 0) return -1;
+  WiFi.begin(wifiAg[i].ssid, wifiAg[i].sifre);
+  unsigned long t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < sureMs) vTaskDelay(pdMS_TO_TICKS(250));
+  return WiFi.status() == WL_CONNECTED ? i : -1;
+}
+
 static void havaGorevFn(void *) {
   for (;;) {
-    if (!havaIstek) { vTaskDelay(pdMS_TO_TICKS(300)); continue; }
+    if (!havaIstek && !wifiDeneIstek) { vTaskDelay(pdMS_TO_TICKS(300)); continue; }
+    bool sadeceDene = wifiDeneIstek && !havaIstek;
     havaIstek = false;
+    wifiDeneIstek = false;
     hotSon = 3;
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(wifiSsid, wifiSifre);
-    unsigned long t0 = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) vTaskDelay(pdMS_TO_TICKS(250));
-    if (WiFi.status() == WL_CONNECTED) {
+    int8_t yuva = wifiBaglanBekle(15000);
+    hotYuva = yuva;
+    if (sadeceDene) wifiDeneSonuc = yuva >= 0 ? yuva : -2;
+    if (yuva >= 0 && !sadeceDene) {
       hotSon = 4;
       char url[256];
       if (openMeteoUrl(url, sizeof url, havaLat, havaLon)) {
@@ -468,7 +578,7 @@ static void havaGorevFn(void *) {
         }
       }
     } else {
-      hotSon = 5;
+      hotSon = yuva >= 0 ? 4 : 5;
     }
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
@@ -545,13 +655,19 @@ void baglantiBaslat() {
   }
   snprintf(apAd, sizeof apAd, "TRIP-%u", apNo);
   havaAcik = uiPrefs.getUChar("hava", 0) == 1;
-  if (uiPrefs.isKey("wifi_ssid"))  uiPrefs.getString("wifi_ssid", wifiSsid, sizeof wifiSsid);
-  if (uiPrefs.isKey("wifi_sifre")) uiPrefs.getString("wifi_sifre", wifiSifre, sizeof wifiSifre);
+  uint8_t adet = 0;
+  for (uint8_t i = 0; i < WIFI_N; i++) {
+    char ks[12], kp[12];
+    wifiAnahtar(i, ks, kp);
+    wifiAg[i].ssid[0] = wifiAg[i].sifre[0] = 0;
+    if (uiPrefs.isKey(ks)) uiPrefs.getString(ks, wifiAg[i].ssid, sizeof wifiAg[i].ssid);
+    if (uiPrefs.isKey(kp)) uiPrefs.getString(kp, wifiAg[i].sifre, sizeof wifiAg[i].sifre);
+    if (wifiAg[i].ssid[0]) adet++;
+  }
   WiFi.mode(WIFI_OFF);
   xTaskCreatePinnedToCore(havaGorevFn, "hava", 12288, nullptr, 1, &havaGorevi, 0);
   bmeBaslat();
-  Serial.printf("[wifi] hotspot %s, hava %s, surum %s\n", wifiSsid[0] ? "ayarli" : "yok", havaAcik ? "acik" : "kapali",
-                surumYazi().c_str());
+  Serial.printf("[wifi] %u ag kayitli, hava %s, surum %s\n", adet, havaAcik ? "acik" : "kapali", surumYazi().c_str());
   // WiFi'den yazilim yuklendiyse ya da mod acikken yeniden basladiysa: guncelleme modu 5 dk acik
   bool sonra = uiPrefs.getUChar("gunc_sonra", 0) == 1, acikti = uiPrefs.getUChar("gunc_acik", 0) == 1;
   if (sonra || acikti) {
@@ -570,12 +686,14 @@ void baglantiGuncelle(unsigned long now) {
     if (ekranGunc && now - ekranGuncMs > 60000) ekranGuncBitir();     // Mac yarida kaldi
     if (!otaSuruyor && !ekranGunc && WiFi.softAPgetStationNum() == 0 && now - guncAcilisMs > guncSureMs) guncellemeModu(false);
     if (WiFi.softAPgetStationNum() > 0) guncAcilisMs = now;
-    static bool staBagli = false;
-    bool b = WiFi.status() == WL_CONNECTED;
-    if (b != staBagli) {
-      staBagli = b;
-      if (b) Serial.printf("[wifi] %s agina baglandi: %s (trip.local)\n", wifiSsid, WiFi.localIP().toString().c_str());
-    }
+    if (guncAcik) staGuncelle(now);
+  }
+
+  if (wifiDeneSonuc != -3) {
+    int8_t r = wifiDeneSonuc;
+    wifiDeneSonuc = -3;
+    if (r >= 0) Serial.printf("[wifi] dene: %d. ag (%s) baglandi, ayrildi\n", r + 1, wifiAg[r].ssid);
+    else        Serial.println("[wifi] dene: kayitli ag gorunmuyor ya da baglanilamadi");
   }
 
   if (havaHazir) {
@@ -585,7 +703,7 @@ void baglantiGuncelle(unsigned long now) {
     Serial.printf("[hava] %.1f C, kod %u, yagis %%%u\n", havaNet.sicaklikC, havaNet.kod, havaNet.yagisIhtimali);
   }
 
-  if (havaAcik && wifiSsid[0] && !guncAcik && !havaMesgul) {
+  if (havaAcik && wifiAyarli() && !guncAcik && !havaMesgul) {
     unsigned long aralik = (hotSon == 5) ? 5UL * 60000 : 30UL * 60000;
     double lat, lon;
     bool zaman = (havaSonDenemeMs == 0) ? now > 20000 : now - havaSonDenemeMs >= aralik;   // acilistan 20 sn sonra ilki
@@ -609,7 +727,7 @@ void baglantiYaz() {
   yazD(VP_BAG_DURUM, !guncAcik ? 1 : otaSuruyor ? 3 : 2);
   yazD(VP_BAG_YUZDE_KAPAK, otaSuruyor ? 0 : 1);
   yazD(VP_BAG_YUZDE, otaYuzde);
-  uint8_t hd = !wifiSsid[0] ? 1 : (guncAcik && WiFi.status() == WL_CONNECTED) ? 4 : !havaAcik ? 2 : hotSon == 4 ? 4 : hotSon == 5 ? 5 : 3;
+  uint8_t hd = !wifiAyarli() ? 1 : (guncAcik && WiFi.status() == WL_CONNECTED) ? 4 : !havaAcik ? 2 : hotSon == 4 ? 4 : hotSon == 5 ? 5 : 3;
   yazD(VP_BAG_HOTSPOT, hd);
   yazD(VP_BAG_HAVA, havaAcik ? 1 : 0);
   bool var = havaNet.gecerli && havaNetMs != 0;
@@ -629,4 +747,16 @@ void baglantiYaz() {
     if (k < 2) { yazD(SP_NOKTA[k] + 1, x); x += DIG_TBL_WHITE.w[11]; }
   }
   yazD(VP_SURUM_NOKTA1, 1);
+}
+
+
+// Seri "wifidene": hava gorevinin yoluyla tara, kayitli aga baglan, ayril (internete istek gitmez). Guncelleme
+// modunda olmaz: gorev WiFi'yi yalniz istasyon yapar.
+void wifiDene() {
+  if (guncAcik)       { Serial.println("[wifi] dene: guncelleme modu acik, once kapanmali"); return; }
+  if (havaMesgul)     { Serial.println("[wifi] dene: hava cekiliyor, birazdan tekrar"); return; }
+  if (!wifiAyarli())  { Serial.println("[wifi] dene: kayitli ag yok"); return; }
+  havaMesgul = true;
+  wifiDeneIstek = true;
+  Serial.println("[wifi] dene: taraniyor");
 }

@@ -1986,7 +1986,7 @@ _ = stateIcon("BAĞLI", hOK, w: 240); _ = stateIcon("BULUNAMADI", hDANGER, w: 24
 let sensorDurum0 = stateIcon("YOK", hTXT3, w: 160); _ = stateIcon("VAR", hOK, w: 160)
 let bagKapak1 = addIcon(imageH(256, 64, hCARD) {})          // ag adi ve sifre gizli (guncelleme kapaliyken)
 let bagKapak2 = addIcon(imageH(96, 32, hCARD) {})           // yuzde / dakika gizli
-let BAG_SATIR: [(String, F, F)] = [("KABLOSUZ GÜNCELLEME", 64, 44), ("HOTSPOT (İNTERNET)", 248, 44), ("HAVA DURUMU (İNTERNETTEN)", 320, 44),
+let BAG_SATIR: [(String, F, F)] = [("KABLOSUZ GÜNCELLEME", 64, 44), ("WiFi (İNTERNET)", 248, 44), ("HAVA DURUMU (İNTERNETTEN)", 320, 44),
                                    ("DIŞ SENSÖR (BME280)", 372, 44), ("YAZILIM SÜRÜMÜ", 424, 44)]
 defines["BAG_GUNC_Y"] = 64; defines["BAG_HAVA_Y"] = 320; defines["BAG_SATIR_H"] = 44
 saveJPEG(imageH(W, H, hBG) {
@@ -2001,7 +2001,7 @@ saveJPEG(imageH(W, H, hBG) {
   ctext("192.168.4.1", 360, 190, sf(14, "Semibold"), hTEXT)
   ctext("%", 628, 218, sf(13), hTXT2)
   ctext("dk önce", 600, 342, sf(12), hTXT2)
-  ctext("Hotspot adı ve şifresi: güncellemeyi aç, telefonla TRIP ağına bağlan, 192.168.4.1 adresini aç.", 232, 304, sf(11), hTXT3)
+  ctext("WiFi ağları (en çok 3): güncellemeyi aç, telefonla TRIP ağına bağlan, 192.168.4.1 adresini aç.", 232, 304, sf(11), hTXT3)
 }, "\(OUT)/32/15.png")
 do {
   let p = 15
